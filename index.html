@@ -503,6 +503,11 @@
       </div>`;
     }
 
+    function handleImgError(imgEl) {
+      imgEl.onerror = null;
+      imgEl.parentElement.innerHTML = '<div class="w-full h-44 bg-gradient-to-br from-emerald-800 to-slate-900 flex flex-col items-center justify-center text-white/80"><i class="fa-solid fa-image text-3xl mb-1 opacity-60"></i><span class="text-xs">Sin vista previa</span></div>';
+    }
+
     function updateCounts() {
       document.getElementById('count-all').textContent = routes.length;
       document.getElementById('count-god').textContent = routes.filter(r => r.tier === 'God').length;
@@ -562,7 +567,7 @@
       empty.classList.add('hidden');
       grid.innerHTML = filtered.map((route, idx) => {
         const imageHTML = route.image
-          ? `<img src="${route.image}" alt="${route.title}" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\'w-full h-44 bg-gradient-to-br from-emerald-800 to-slate-900 flex flex-col items-center justify-center text-white/80\'><i class=\'fa-solid fa-image text-3xl mb-1 opacity-60\'></i><span class=\'text-xs\'>Sin vista previa</span></div>';" class="w-full h-44 object-cover">`
+          ? `<img src="${route.image}" alt="${route.title}" onerror="handleImgError(this)" class="w-full h-44 object-cover">`
           : getFallbackImage(idx);
 
         let parkingBadge = '';
@@ -851,8 +856,7 @@
 
     function downloadStandaloneHTML() {
       const docClone = document.documentElement.cloneNode(true);
-      const htmlString = '<!DOCTYPE html>
-' + docClone.outerHTML;
+      const htmlString = '<!DOCTYPE html>\n' + docClone.outerHTML;
       const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
