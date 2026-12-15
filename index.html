@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rutas Tramuntana & Wikiloc — Grupo de Senderismo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome para iconos -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            forest: {
+              50: '#f2f7f4',
+              100: '#e0ede5',
+              200: '#c3dccd',
+              300: '#98c3ab',
+              400: '#67a383',
+              500: '#458665',
+              600: '#336b4f',
+              700: '#2a5640',
+              800: '#234535',
+              900: '#1d392c',
+            },
+            earth: {
+              50: '#faf8f5',
+              100: '#f3efe6',
+              200: '#e6decb',
+              300: '#d5c6a7',
+              400: '#c2ab81',
+              500: '#b39564',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f6f8f6;
+      color: #1e293b;
+    }
+    /* Animaciones suaves para modales y tarjetas */
+    .card-hover {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 28px -8px rgba(35, 69, 53, 0.14);
+    }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-animate {
+      animation: fadeInScale 0.2s ease-out forwards;
+    }
+    /* Custom scrollbar sutil */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f2;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-forest-200 selection:text-forest-900">
+
+  <!-- Barra de notificación / Toast (sin alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header Hero Outdoor -->
+  <header class="bg-gradient-to-br from-forest-900 via-forest-800 to-forest-700 text-white shadow-lg relative overflow-hidden">
+    <!-- Decoración topográfica sutil SVG -->
+    <div class="absolute inset-0 opacity-10 pointer-events-none">
+      <svg class="w-full h-full" viewBox="0 0 800 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M-50 220 Q 150 120, 350 210 T 850 160" stroke="white" stroke-width="2" fill="none"/>
+        <path d="M-50 250 Q 180 150, 380 240 T 850 190" stroke="white" stroke-width="1.5" fill="none"/>
+        <path d="M-50 180 Q 120 80, 320 170 T 850 120" stroke="white" stroke-width="1.5" fill="none"/>
+        <circle cx="680" cy="70" r="90" stroke="white" stroke-width="1.5" stroke-dasharray="6 6"/>
+      </svg>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative z-10">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm text-forest-100 text-xs font-semibold tracking-wide uppercase mb-2 border border-white/15">
+            <i class="fa-solid fa-mountain-sun text-amber-300"></i>
+            <span>Serra de Tramuntana &bull; Wikiloc Tracker</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
+            Rutas de Senderismo
+          </h1>
+          <p class="text-forest-100 text-sm sm:text-base mt-1 max-w-2xl">
+            Selección compartida de rutas, distancias, enlaces directos a Wikiloc e información de parking para nuestras próximas salidas.
+          </p>
+        </div>
+
+        <!-- Botones principales de acción -->
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <button
+            onclick="openRouteModal()"
+            class="inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-forest-950 font-bold px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl shadow-md transition cursor-pointer text-sm sm:text-base"
+          >
+            <i class="fa-solid fa-plus"></i>
+            <span>Añadir nueva ruta</span>
+          </button>
+
+          <button
+            onclick="openShareModal()"
+            class="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white font-semibold px-3.5 py-2.5 sm:py-3 rounded-xl border border-white/20 transition cursor-pointer text-sm"
+            title="Exportar o importar lista en JSON"
+          >
+            <i class="fa-solid fa-share-nodes"></i>
+            <span class="hidden sm:inline">Compartir / Backup</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Estadísticas rápidas -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/15">
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+          <span class="text-forest-200 text-xs block">Total Rutas</span>
+          <span id="stat-total" class="text-xl sm:text-2xl font-bold text-white">0</span>
+        </div>
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+          <span class="text-amber-200 text-xs block">Tier God</span>
+          <span id="stat-god" class="text-xl sm:text-2xl font-bold text-amber-300">0</span>
+        </div>
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+          <span class="text-forest-200 text-xs block">Compañeros activos</span>
+          <span id="stat-authors" class="text-xl sm:text-2xl font-bold text-white">1</span>
+        </div>
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+          <span class="text-forest-200 text-xs block">Distancia acumulada</span>
+          <span id="stat-km" class="text-xl sm:text-2xl font-bold text-emerald-300">0 km</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Panel de Filtros y Búsqueda -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        
+        <!-- Filtro por Tier (Píldoras) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Tier:</span>
+          <button onclick="setTierFilter('ALL')" data-tier-btn="ALL" class="tier-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-forest-800 text-white shadow-sm">
+            Todos
+          </button>
+          <button onclick="setTierFilter('God')" data-tier-btn="God" class="tier-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">
+            <i class="fa-solid fa-crown text-amber-500 mr-1"></i>God
+          </button>
+          <button onclick="setTierFilter('Top')" data-tier-btn="Top" class="tier-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
+            <i class="fa-solid fa-fire text-emerald-600 mr-1"></i>Top
+          </button>
+          <button onclick="setTierFilter('Normaleta')" data-tier-btn="Normaleta" class="tier-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">
+            <i class="fa-solid fa-person-hiking text-slate-500 mr-1"></i>Normaleta
+          </button>
+          <button onclick="setTierFilter('Tranqui')" data-tier-btn="Tranqui" class="tier-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">
+            <i class="fa-solid fa-leaf text-sky-500 mr-1"></i>Tranqui
+          </button>
+        </div>
+
+        <!-- Filtro por Autor y Buscador -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <!-- Selector de compañero -->
+          <div class="relative">
+            <i class="fa-solid fa-user-tag absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <select
+              id="author-filter"
+              onchange="applyFilters()"
+              class="w-full sm:w-48 pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-forest-500 focus:border-forest-500 transition cursor-pointer"
+            >
+              <option value="ALL">Todos los compañeros</option>
+            </select>
+          </div>
+
+          <!-- Buscador por texto -->
+          <div class="relative flex-1 sm:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              type="text"
+              id="search-input"
+              oninput="applyFilters()"
+              placeholder="Buscar ruta o notas..."
+              class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-forest-500 focus:border-forest-500 transition"
+            />
+            <button
+              id="clear-search-btn"
+              onclick="clearSearch()"
+              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              title="Limpiar búsqueda"
+            >
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Grid de Tarjetas de Rutas -->
+    <div id="routes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Las tarjetas se renderizan dinámicamente con JS -->
+    </div>
+
+    <!-- Estado Vacío (si ningún filtro coincide) -->
+    <div id="empty-state" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center my-6">
+      <div class="w-16 h-16 bg-forest-50 text-forest-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl">
+        <i class="fa-solid fa-compass"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800">No se encontraron rutas con esos filtros</h3>
+      <p class="text-slate-500 text-sm mt-1 max-w-md mx-auto">
+        Prueba a cambiar el Tier seleccionado, elegir otro compañero o limpiar la búsqueda.
+      </p>
+      <button
+        onclick="resetAllFilters()"
+        class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
+      >
+        <i class="fa-solid fa-rotate-left"></i>
+        <span>Ver todas las rutas</span>
+      </button>
+    </div>
+
+    <!-- Tarjeta Informativa Fija: Tarifas Oficiales Parking Finca Son Marroig -->
+    <section class="mt-10 bg-earth-50 border border-earth-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-earth-200/80">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-12 h-12 rounded-xl bg-slate-900 text-white font-extrabold text-2xl flex items-center justify-center shrink-0 shadow-sm">
+            P
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">Finca Son Marroig — Tarifas Oficiales de Parking</h2>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                Aplica a rutas Sa Foradada
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Información de referencia para cuando vayamos a hacer <strong>Sa Foradada</strong> o <strong>Sa Foradada 2.0</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
+        <div class="bg-white rounded-xl p-3.5 border border-earth-200/70">
+          <span class="text-xs font-semibold text-slate-500 uppercase block">Tarifa Mínima</span>
+          <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">1 €</span>
+          <span class="text-xs text-slate-500">Primeros 30 minutos</span>
+        </div>
+        <div class="bg-white rounded-xl p-3.5 border border-earth-200/70">
+          <span class="text-xs font-semibold text-forest-700 uppercase block">De 8:00h a 18:00h</span>
+          <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">0,04 € <span class="text-xs font-normal text-slate-500">/min</span></span>
+          <span class="text-xs text-slate-500">A partir del min. 31</span>
+        </div>
+        <div class="bg-white rounded-xl p-3.5 border border-earth-200/70">
+          <span class="text-xs font-semibold text-indigo-700 uppercase block">De 18:00h a 8:00h</span>
+          <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">0,05 € <span class="text-xs font-normal text-slate-500">/min</span></span>
+          <span class="text-xs text-slate-500">A partir del min. 31</span>
+        </div>
+        <div class="bg-white rounded-xl p-3.5 border border-earth-200/70">
+          <span class="text-xs font-semibold text-amber-700 uppercase block">Máximo Diario</span>
+          <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">30 €</span>
+          <span class="text-xs text-slate-500">Tope por día completo</span>
+        </div>
+        <div class="bg-white rounded-xl p-3.5 border border-earth-200/70">
+          <span class="text-xs font-semibold text-slate-500 uppercase block">Tarifa Autobuses</span>
+          <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">20 €</span>
+          <span class="text-xs text-slate-500">Vehículos colectivos</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-tree text-forest-600"></i>
+        <span>Rutas de Senderismo &bull; Datos guardados localmente en este navegador</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <button
+          onclick="confirmRestoreDefaults()"
+          class="text-slate-500 hover:text-red-600 underline underline-offset-2 transition cursor-pointer"
+        >
+          Restaurar rutas iniciales de Marti
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: AÑADIR / EDITAR RUTA                                         -->
+  <!-- ===================================================================== -->
+  <div id="route-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl my-auto modal-animate overflow-hidden">
+      <!-- Cabecera Modal -->
+      <div class="bg-forest-800 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-route text-amber-300"></i>
+          <h3 id="modal-title" class="text-lg font-bold">Añadir nueva ruta</h3>
+        </div>
+        <button onclick="closeRouteModal()" class="text-forest-200 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Formulario -->
+      <form id="route-form" onsubmit="handleRouteSubmit(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="route-id" />
+
+        <!-- Nombre / Notas de la ruta -->
+        <div>
+          <label for="route-title" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Nombre / Notas de la ruta *
+          </label>
+          <input
+            type="text"
+            id="route-title"
+            required
+            placeholder="Ej: Puig de Massanella desde Coll de sa Batalla"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500 focus:border-forest-500"
+          />
+        </div>
+
+        <!-- Grid 2 columnas: Tier y Distancia -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="route-tier" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Tier asignado *
+            </label>
+            <select
+              id="route-tier"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-forest-500"
+            >
+              <option value="God">👑 God (Imprescindible)</option>
+              <option value="Top">🔥 Top (Muy buena)</option>
+              <option value="Normaleta">🥾 Normaleta (Está bien)</option>
+              <option value="Tranqui">🌿 Tranqui (Suave / Paseo)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="route-km" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Distancia (KM) *
+            </label>
+            <input
+              type="text"
+              id="route-km"
+              required
+              placeholder="Ej: 12,4 Km"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500"
+            />
+          </div>
+        </div>
+
+        <!-- Propuesta por (Autor) -->
+        <div>
+          <label for="route-author" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Propuesta por (Compañero) *
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              type="text"
+              id="route-author"
+              required
+              value="Marti"
+              placeholder="Ej: Marti, Joan, Marc, Biel..."
+              class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500"
+            />
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">Por defecto aparece <strong>Marti</strong>. Cámbialo si la propone otro compañero.</p>
+        </div>
+
+        <!-- Link de Wikiloc -->
+        <div>
+          <label for="route-link" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Enlace de Wikiloc *
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-link absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              type="url"
+              id="route-link"
+              required
+              placeholder="https://ca.wikiloc.com/rutes-senderisme/..."
+              class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500"
+            />
+          </div>
+        </div>
+
+        <!-- Foto de la ruta (URL de Wikiloc o Subir archivo) -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Foto de la ruta (Opcional)
+            </label>
+            <span class="text-[11px] text-forest-700 font-medium">URL de Wikiloc o galería</span>
+          </div>
+
+          <!-- Input URL -->
+          <div>
+            <input
+              type="url"
+              id="route-image-url"
+              oninput="previewImageFromUrl(this.value)"
+              placeholder="Pega aquí la URL de una foto de Wikiloc..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest-500"
+            />
+            <p class="text-[11px] text-slate-500 mt-1">
+              <i class="fa-solid fa-circle-info text-forest-600 mr-1"></i>
+              En Wikiloc: abre una foto de la ruta, haz clic derecho (o mantén pulsado en móvil) &rarr; <strong>"Copiar dirección de imagen"</strong> y pégala arriba.
+            </p>
+          </div>
+
+          <!-- Separador o Subida local -->
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-1">
+            <label class="inline-flex items-center gap-2 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold cursor-pointer transition shadow-2xs">
+              <i class="fa-solid fa-camera text-forest-600"></i>
+              <span>Subir foto desde móvil / PC</span>
+              <input
+                type="file"
+                id="route-image-file"
+                accept="image/*"
+                onchange="handleImageFileUpload(event)"
+                class="hidden"
+              />
+            </label>
+
+            <button
+              type="button"
+              onclick="clearSelectedImage()"
+              id="clear-img-btn"
+              class="hidden text-xs text-red-600 hover:underline cursor-pointer"
+            >
+              Quitar imagen personalizada
+            </button>
+          </div>
+
+          <!-- Previsualización -->
+          <div id="image-preview-wrapper" class="hidden relative rounded-xl overflow-hidden border border-slate-300 h-36 bg-slate-200">
+            <img id="image-preview" src="" alt="Vista previa" class="w-full h-full object-cover" />
+            <span class="absolute bottom-2 left-2 bg-black/65 text-white text-[10px] px-2 py-0.5 rounded-md">
+              Vista previa de la foto
+            </span>
+          </div>
+        </div>
+
+        <!-- Opciones de Parking -->
+        <div class="bg-earth-50 p-3.5 rounded-xl border border-earth-200 space-y-2.5">
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              id="route-has-parking"
+              onchange="toggleParkingFields()"
+              class="w-4 h-4 rounded text-forest-600 focus:ring-forest-500 border-slate-300"
+            />
+            <span class="text-sm font-semibold text-slate-800">
+              <i class="fa-solid fa-square-parking text-slate-900 mr-1"></i>
+              Incluir aviso / tarifas de Parking en esta ruta
+            </span>
+          </label>
+
+          <div id="parking-details-inputs" class="hidden pl-6 space-y-2 pt-1">
+            <select
+              id="route-parking-type"
+              onchange="toggleCustomParkingNote()"
+              class="w-full px-3 py-2 rounded-xl border border-earth-300 bg-white text-xs sm:text-sm text-slate-800"
+            >
+              <option value="son-marroig">Finca Son Marroig (Tarifas oficiales Sa Foradada)</option>
+              <option value="custom">Otro parking / Nota personalizada</option>
+            </select>
+
+            <input
+              type="text"
+              id="route-parking-custom"
+              placeholder="Ej: Parking de pago en Lluc (6 €/día) o aparcar temprano..."
+              class="hidden w-full px-3 py-2 rounded-xl border border-earth-300 bg-white text-xs sm:text-sm"
+            />
+          </div>
+        </div>
+
+        <!-- Botones Submit / Cancelar -->
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            onclick="closeRouteModal()"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl text-sm font-bold bg-forest-700 hover:bg-forest-800 text-white shadow-sm transition cursor-pointer flex items-center gap-2"
+          >
+            <i class="fa-solid fa-check"></i>
+            <span id="submit-btn-text">Guardar ruta</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: DETALLE DE PARKING FINCA SON MARROIG                         -->
+  <!-- ===================================================================== -->
+  <div id="parking-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md modal-animate overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-lg bg-white text-slate-900 font-black flex items-center justify-center text-lg">P</span>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Finca Son Marroig</h3>
+            <span class="text-xs text-slate-300">Tarifes / Tarifas Parking</span>
+          </div>
+        </div>
+        <button onclick="closeParkingModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-3">
+        <div class="flex items-center justify-between py-2.5 px-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <span class="font-bold text-slate-800 text-sm block">Tarifa mínima</span>
+            <span class="text-xs text-slate-500">30 minutos</span>
+          </div>
+          <span class="text-lg font-extrabold text-forest-800">1 €</span>
+        </div>
+
+        <div class="flex items-center justify-between py-2.5 px-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <span class="font-bold text-slate-800 text-sm block">De 8:00h a 18:00h</span>
+            <span class="text-xs text-slate-500">A partir del min. 31 (precio/min)</span>
+          </div>
+          <span class="text-base font-extrabold text-slate-900">0,04 €/min</span>
+        </div>
+
+        <div class="flex items-center justify-between py-2.5 px-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <span class="font-bold text-slate-800 text-sm block">De 18:00h a 8:00h</span>
+            <span class="text-xs text-slate-500">A partir del min. 31 (precio/min)</span>
+          </div>
+          <span class="text-base font-extrabold text-slate-900">0,05 €/min</span>
+        </div>
+
+        <div class="flex items-center justify-between py-2.5 px-3.5 bg-amber-50 rounded-xl border border-amber-200">
+          <div>
+            <span class="font-bold text-amber-950 text-sm block">Máximo diario</span>
+            <span class="text-xs text-amber-800">Tope máximo por día</span>
+          </div>
+          <span class="text-lg font-extrabold text-amber-900">30 €</span>
+        </div>
+
+        <div class="flex items-center justify-between py-2.5 px-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <span class="font-bold text-slate-800 text-sm block">Tarifa autobuses</span>
+            <span class="text-xs text-slate-500">Autobuses</span>
+          </div>
+          <span class="text-base font-extrabold text-slate-900">20 €</span>
+        </div>
+
+        <div class="pt-2">
+          <button
+            onclick="closeParkingModal()"
+            class="w-full py-2.5 bg-forest-700 hover:bg-forest-800 text-white font-bold rounded-xl text-sm transition cursor-pointer"
+          >
+            Entendido
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: COMPARTIR / EXPORTAR / IMPORTAR JSON                         -->
+  <!-- ===================================================================== -->
+  <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg modal-animate overflow-hidden">
+      <div class="bg-forest-800 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-share-nodes text-amber-300"></i>
+          <h3 class="text-lg font-bold">Compartir lista con el grupo</h3>
+        </div>
+        <button onclick="closeShareModal()" class="text-forest-200 hover:text-white p-1.5 rounded-lg cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Copiar resumen para WhatsApp -->
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+          <h4 class="text-sm font-bold text-forest-900 flex items-center gap-2">
+            <i class="fa-brands fa-whatsapp text-emerald-600 text-base"></i>
+            <span>Copiar lista formateada para WhatsApp</span>
+          </h4>
+          <p class="text-xs text-slate-600 mt-1">
+            Copia todas las rutas visibles con sus Tiers, kilómetros y enlaces de Wikiloc listos para pegar en el grupo.
+          </p>
+          <button
+            onclick="copyWhatsAppSummary()"
+            class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer"
+          >
+            <i class="fa-regular fa-copy"></i>
+            <span>Copiar resumen para WhatsApp</span>
+          </button>
+        </div>
+
+        <!-- Exportar / Importar archivo JSON -->
+        <div class="border-t border-slate-200 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-slate-800">Copia de seguridad (Archivo JSON)</h4>
+          <p class="text-xs text-slate-500">
+            Descarga el archivo con todas las rutas añadidas para pasárselo a otro compañero y que lo cargue en su navegador.
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <button
+              onclick="exportJSON()"
+              class="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
+            >
+              <i class="fa-solid fa-download"></i>
+              <span>Descargar JSON</span>
+            </button>
+
+            <label class="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer">
+              <i class="fa-solid fa-upload"></i>
+              <span>Cargar JSON</span>
+              <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: CONFIRMACIÓN PERSONALIZADA (SIN confirm() NATIVO)            -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm modal-animate p-6">
+      <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-4 text-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900">¿Estás seguro?</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-1">Esta acción no se puede deshacer.</p>
+      <div class="flex items-center justify-end gap-3 mt-6">
+        <button
+          onclick="closeConfirmModal()"
+          class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          id="confirm-action-btn"
+          class="px-4 py-2 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
+        >
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA JAVASCRIPT                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // Clave de almacenamiento en localStorage
+    const STORAGE_KEY = 'tramuntana_wikiloc_routes_v1';
+
+    // Imagen de respaldo en caso de fallo de carga
+    const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=900&q=80';
+
+    // Rutas iniciales exactas proporcionadas por Marti
+    const INITIAL_ROUTES = [
+      {
+        id: 'ruta-1',
+        tier: 'God',
+        km: '7,92 Km',
+        title: 'Torre de sa Pedrissa',
+        link: 'https://ca.wikiloc.com/rutes-senderisme/511-torre-de-sa-pedrissa-cami-des-ribassos-cami-de-sa-vinyeta-243321771',
+        author: 'Marti',
+        image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80',
+        hasParking: false,
+        parkingType: '',
+        parkingCustom: ''
+      },
+      {
+        id: 'ruta-2',
+        tier: 'Top',
+        km: '15,2 Km',
+        title: 'Puig des Vent-teix-teixot',
+        link: 'https://ca.wikiloc.com/rutes-senderisme/puig-des-vent-teix-teixot-por-el-paso-de-can-boqueta-90859972',
+        author: 'Marti',
+        image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80',
+        hasParking: false,
+        parkingType: '',
+        parkingCustom: ''
+      },
+      {
+        id: 'ruta-3',
+        tier: 'Normaleta',
+        km: '14,7 Km',
+        title: 'Cami des castello',
+        link: 'https://ca.wikiloc.com/rutes-senderisme/deia-bosc-de-can-prohom-pla-den-marc-son-mico-cami-des-castello-son-coll-65834728',
+        author: 'Marti',
+        image: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=80',
+        hasParking: false,
+        parkingType: '',
+        parkingCustom: ''
+      },
+      {
+        id: 'ruta-4',
+        tier: 'God',
+        km: '7,91 Km',
+        title: 'Sa Foradada',
+        link: 'https://ca.wikiloc.com/rutes-senderisme/mallorca-deia-mirador-de-sa-foradada-mirador-des-rotlo-gros-sa-foradada-son-marroig-deia-262969849',
+        author: 'Marti',
+        image: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80',
+        hasParking: true,
+        parkingType: 'son-marroig',
+        parkingCustom: ''
+      },
+      {
+        id: 'ruta-5',
+        tier: 'God',
+        km: '7,17 Km',
+        title: 'Sa Foradada 2.0',
+        link: 'https://ca.wikiloc.com/rutes-senderisme/mallorca-mirador-des-galliner-mirador-de-sa-foradada-sa-foradada-mirador-de-s-ull-son-marroig-desde-251075082',
+        author: 'Marti',
+        image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80',
+        hasParking: true,
+        parkingType: 'son-marroig',
+        parkingCustom: ''
+      }
+    ];
+
+    // Estado de la aplicación
+    let routes = [];
+    let currentTierFilter = 'ALL';
+    let uploadedBase64Image = '';
+
+    // Inicialización al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      loadRoutes();
+      populateAuthorFilter();
+      renderRoutes();
+      updateStats();
+    });
+
+    // Cargar desde localStorage o inicializar con las rutas por defecto
+    function loadRoutes() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            routes = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Error leyendo localStorage:', e);
+      }
+      routes = JSON.parse(JSON.stringify(INITIAL_ROUTES));
+      saveRoutes();
+    }
+
+    // Guardar en localStorage
+    function saveRoutes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(routes));
+      } catch (e) {
+        showToast('Aviso: El almacenamiento local está lleno (prueba con imágenes más ligeras o por URL).', 'error');
+      }
+      populateAuthorFilter();
+      updateStats();
+    }
+
+    // Actualizar estadísticas superiores
+    function updateStats() {
+      document.getElementById('stat-total').textContent = routes.length;
+      document.getElementById('stat-god').textContent = routes.filter(r => r.tier === 'God').length;
+
+      const uniqueAuthors = new Set(routes.map(r => (r.author || 'Marti').trim()));
+      document.getElementById('stat-authors').textContent = uniqueAuthors.size;
+
+      // Sumar kilómetros parseando coma o punto
+      let totalKm = 0;
+      routes.forEach(r => {
+        const num = parseFloat(String(r.km).replace(',', '.').replace(/[^\d.]/g, ''));
+        if (!isNaN(num)) totalKm += num;
+      });
+      document.getElementById('stat-km').textContent = totalKm.toFixed(1).replace('.', ',') + ' km';
+    }
+
+    // Rellenar desplegable de autores dinámicamente
+    function populateAuthorFilter() {
+      const select = document.getElementById('author-filter');
+      const previousValue = select.value;
+      const authors = Array.from(new Set(routes.map(r => (r.author || 'Marti').trim()))).sort();
+
+      select.innerHTML = '<option value="ALL">Todos los compañeros</option>';
+      authors.forEach(author => {
+        const opt = document.createElement('option');
+        opt.value = author;
+        opt.textContent = `Propuestas de ${author}`;
+        select.appendChild(opt);
+      });
+
+      if (authors.includes(previousValue)) {
+        select.value = previousValue;
+      }
+    }
+
+    // Configuración visual de cada Tier
+    function getTierBadgeHTML(tier) {
+      switch (tier) {
+        case 'God':
+          return `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 shadow-sm border border-amber-300">
+              <i class="fa-solid fa-crown text-amber-800"></i> God
+            </span>`;
+        case 'Top':
+          return `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-emerald-600 text-white shadow-sm">
+              <i class="fa-solid fa-fire text-emerald-200"></i> Top
+            </span>`;
+        case 'Tranqui':
+          return `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-sky-600 text-white shadow-sm">
+              <i class="fa-solid fa-leaf text-sky-200"></i> Tranqui
+            </span>`;
+        case 'Normaleta':
+        default:
+          return `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-slate-700 text-white shadow-sm">
+              <i class="fa-solid fa-person-hiking text-slate-300"></i> Normaleta
+            </span>`;
+      }
+    }
+
+    // Renderizar tarjetas filtradas
+    function renderRoutes() {
+      const grid = document.getElementById('routes-grid');
+      const emptyState = document.getElementById('empty-state');
+      const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+      const authorFilter = document.getElementById('author-filter').value;
+
+      // Mostrar u ocultar botón limpiar búsqueda
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (searchQuery.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      const filtered = routes.filter(route => {
+        const matchesTier = currentTierFilter === 'ALL' || route.tier === currentTierFilter;
+        const matchesAuthor = authorFilter === 'ALL' || (route.author || 'Marti').trim() === authorFilter;
+        const matchesSearch =
+          !searchQuery ||
+          route.title.toLowerCase().includes(searchQuery) ||
+          route.km.toLowerCase().includes(searchQuery) ||
+          (route.author && route.author.toLowerCase().includes(searchQuery));
+
+        return matchesTier && matchesAuthor && matchesSearch;
+      });
+
+      grid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      filtered.forEach(route => {
+        const imgSrc = route.image && route.image.trim() !== '' ? route.image : FALLBACK_IMAGE;
+
+        // Bloque de Parking si la ruta lo tiene activo
+        let parkingHTML = '';
+        if (route.hasParking) {
+          if (route.parkingType === 'son-marroig') {
+            parkingHTML = `
+              <div class="mt-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onclick="openParkingModal()"
+                  class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-earth-100 hover:bg-earth-200/80 text-slate-800 border border-earth-300/80 transition cursor-pointer text-left"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-md bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">P</span>
+                    <div>
+                      <span class="text-xs font-bold block leading-tight">Parking Finca Son Marroig</span>
+                      <span class="text-[11px] text-slate-600">Mín. 1€ (30m) &bull; Ver tarifas</span>
+                    </div>
+                  </div>
+                  <i class="fa-solid fa-chevron-right text-xs text-slate-500"></i>
+                </button>
+              </div>
+            `;
+          } else if (route.parkingCustom) {
+            parkingHTML = `
+              <div class="mt-3 pt-3 border-t border-slate-100">
+                <div class="flex items-start gap-2 px-3 py-2 rounded-xl bg-earth-100 text-slate-800 border border-earth-300/80 text-xs">
+                  <span class="w-5 h-5 rounded bg-slate-900 text-white font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">P</span>
+                  <span>${escapeHTML(route.parkingCustom)}</span>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        const card = document.createElement('article');
+        card.className = 'bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col card-hover';
+        card.innerHTML = `
+          <!-- Imagen de cabecera -->
+          <div class="relative h-48 bg-slate-200 overflow-hidden group">
+            <img
+              src="${escapeHTML(imgSrc)}"
+              alt="${escapeHTML(route.title)}"
+              onerror="this.onerror=null; this.src='${FALLBACK_IMAGE}';"
+              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-transparent"></div>
+
+            <!-- Badge Tier arriba izquierda -->
+            <div class="absolute top-3 left-3">
+              ${getTierBadgeHTML(route.tier)}
+            </div>
+
+            <!-- Botones Editar / Eliminar arriba derecha -->
+            <div class="absolute top-3 right-3 flex items-center gap-1.5">
+              <button
+                onclick="openRouteModal('${route.id}')"
+                title="Editar ruta"
+                class="w-8 h-8 rounded-xl bg-white/90 hover:bg-white text-slate-700 hover:text-forest-700 flex items-center justify-center shadow-sm transition cursor-pointer"
+              >
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button
+                onclick="confirmDeleteRoute('${route.id}')"
+                title="Eliminar ruta"
+                class="w-8 h-8 rounded-xl bg-white/90 hover:bg-red-50 text-slate-700 hover:text-red-600 flex items-center justify-center shadow-sm transition cursor-pointer"
+              >
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+
+            <!-- Distancia en KM abajo izquierda sobre la imagen -->
+            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
+              <span class="inline-flex items-center gap-1.5 bg-black/55 backdrop-blur-xs px-2.5 py-1 rounded-lg text-xs font-bold border border-white/15">
+                <i class="fa-solid fa-route text-emerald-300"></i>
+                ${escapeHTML(route.km)}
+              </span>
+
+              <span class="inline-flex items-center gap-1.5 bg-forest-900/80 backdrop-blur-xs px-2.5 py-1 rounded-lg text-xs font-medium text-forest-100 border border-white/15">
+                <i class="fa-solid fa-user text-[10px] text-amber-300"></i>
+                ${escapeHTML(route.author || 'Marti')}
+              </span>
+            </div>
+          </div>
+
+          <!-- Cuerpo de la tarjeta -->
+          <div class="p-5 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-lg font-extrabold text-slate-900 leading-snug">
+                  ${escapeHTML(route.title)}
+                </h3>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">
+                Propuesta por <strong class="text-slate-700">${escapeHTML(route.author || 'Marti')}</strong>
+              </p>
+
+              ${parkingHTML}
+            </div>
+
+            <!-- Botón principal Wikiloc -->
+            <div class="mt-5 pt-3 border-t border-slate-100">
+              <a
+                href="${escapeHTML(route.link)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-full inline-flex items-center justify-center gap-2 bg-forest-700 hover:bg-forest-800 active:bg-forest-900 text-white font-bold text-sm py-2.5 px-4 rounded-xl shadow-xs transition"
+              >
+                <i class="fa-solid fa-compass text-emerald-300"></i>
+                <span>Abrir ruta en Wikiloc</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-80"></i>
+              </a>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // Gestión de filtros
+    function setTierFilter(tier) {
+      currentTierFilter = tier;
+      document.querySelectorAll('.tier-filter-btn').forEach(btn => {
+        const btnTier = btn.getAttribute('data-tier-btn');
+        if (btnTier === tier) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-forest-600', 'scale-[1.02]');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-forest-600', 'scale-[1.02]');
+        }
+      });
+      renderRoutes();
+    }
+
+    function applyFilters() {
+      renderRoutes();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      renderRoutes();
+    }
+
+    function resetAllFilters() {
+      currentTierFilter = 'ALL';
+      document.getElementById('author-filter').value = 'ALL';
+      document.getElementById('search-input').value = '';
+      setTierFilter('ALL');
+    }
+
+    // =====================================================================
+    // MODAL DE CREAR / EDITAR RUTA
+    // =====================================================================
+    function openRouteModal(routeId = null) {
+      const modal = document.getElementById('route-modal');
+      const form = document.getElementById('route-form');
+      form.reset();
+      uploadedBase64Image = '';
+      hideImagePreview();
+
+      if (routeId) {
+        const route = routes.find(r => r.id === routeId);
+        if (!route) return;
+
+        document.getElementById('modal-title').textContent = 'Editar ruta';
+        document.getElementById('submit-btn-text').textContent = 'Guardar cambios';
+        document.getElementById('route-id').value = route.id;
+        document.getElementById('route-title').value = route.title;
+        document.getElementById('route-tier').value = route.tier;
+        document.getElementById('route-km').value = route.km;
+        document.getElementById('route-author').value = route.author || 'Marti';
+        document.getElementById('route-link').value = route.link;
+
+        if (route.image) {
+          if (route.image.startsWith('data:image')) {
+            uploadedBase64Image = route.image;
+            showImagePreview(route.image);
+          } else {
+            document.getElementById('route-image-url').value = route.image;
+            showImagePreview(route.image);
+          }
+        }
+
+        document.getElementById('route-has-parking').checked = !!route.hasParking;
+        toggleParkingFields();
+        if (route.hasParking) {
+          document.getElementById('route-parking-type').value = route.parkingType || 'son-marroig';
+          toggleCustomParkingNote();
+          document.getElementById('route-parking-custom').value = route.parkingCustom || '';
+        }
+      } else {
+        document.getElementById('modal-title').textContent = 'Añadir nueva ruta';
+        document.getElementById('submit-btn-text').textContent = 'Añadir ruta';
+        document.getElementById('route-id').value = '';
+        document.getElementById('route-author').value = 'Marti';
+        toggleParkingFields();
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRouteModal() {
+      const modal = document.getElementById('route-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleParkingFields() {
+      const checked = document.getElementById('route-has-parking').checked;
+      const box = document.getElementById('parking-details-inputs');
+      if (checked) {
+        box.classList.remove('hidden');
+        toggleCustomParkingNote();
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function toggleCustomParkingNote() {
+      const type = document.getElementById('route-parking-type').value;
+      const customInput = document.getElementById('route-parking-custom');
+      if (type === 'custom') {
+        customInput.classList.remove('hidden');
+      } else {
+        customInput.classList.add('hidden');
+      }
+    }
+
+    // Gestión de imagen por URL o subida local
+    function previewImageFromUrl(url) {
+      uploadedBase64Image = '';
+      if (url && url.trim().length > 8) {
+        showImagePreview(url.trim());
+      } else {
+        hideImagePreview();
+      }
+    }
+
+    function handleImageFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // Redimensionar ligeramente con canvas para no saturar localStorage
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 900;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > MAX_WIDTH) {
+            height = Math.round((height * MAX_WIDTH) / width);
+            width = MAX_WIDTH;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          uploadedBase64Image = canvas.toDataURL('image/jpeg', 0.8);
+          document.getElementById('route-image-url').value = '';
+          showImagePreview(uploadedBase64Image);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showImagePreview(src) {
+      const wrapper = document.getElementById('image-preview-wrapper');
+      const img = document.getElementById('image-preview');
+      const clearBtn = document.getElementById('clear-img-btn');
+      img.src = src;
+      wrapper.classList.remove('hidden');
+      clearBtn.classList.remove('hidden');
+    }
+
+    function hideImagePreview() {
+      const wrapper = document.getElementById('image-preview-wrapper');
+      const img = document.getElementById('image-preview');
+      const clearBtn = document.getElementById('clear-img-btn');
+      img.src = '';
+      wrapper.classList.add('hidden');
+      clearBtn.classList.add('hidden');
+    }
+
+    function clearSelectedImage() {
+      uploadedBase64Image = '';
+      document.getElementById('route-image-url').value = '';
+      document.getElementById('route-image-file').value = '';
+      hideImagePreview();
+    }
+
+    // Guardar formulario de ruta
+    function handleRouteSubmit(event) {
+      event.preventDefault();
+
+      const id = document.getElementById('route-id').value;
+      const title = document.getElementById('route-title').value.trim();
+      const tier = document.getElementById('route-tier').value;
+      let km = document.getElementById('route-km').value.trim();
+      const author = document.getElementById('route-author').value.trim() || 'Marti';
+      const link = document.getElementById('route-link').value.trim();
+      const urlImg = document.getElementById('route-image-url').value.trim();
+      const hasParking = document.getElementById('route-has-parking').checked;
+      const parkingType = hasParking ? document.getElementById('route-parking-type').value : '';
+      const parkingCustom = hasParking && parkingType === 'custom' ? document.getElementById('route-parking-custom').value.trim() : '';
+
+      // Asegurar que km acabe en "Km" si solo pusieron un número
+      if (km && !/km/i.test(km)) {
+        km = km + ' Km';
+      }
+
+      const finalImage = uploadedBase64Image || urlImg || FALLBACK_IMAGE;
+
+      if (id) {
+        const index = routes.findIndex(r => r.id === id);
+        if (index !== -1) {
+          routes[index] = {
+            ...routes[index],
+            title,
+            tier,
+            km,
+            author,
+            link,
+            image: finalImage,
+            hasParking,
+            parkingType,
+            parkingCustom
+          };
+          showToast('Ruta actualizada correctamente');
+        }
+      } else {
+        const newRoute = {
+          id: 'ruta-' + Date.now(),
+          title,
+          tier,
+          km,
+          author,
+          link,
+          image: finalImage,
+          hasParking,
+          parkingType,
+          parkingCustom
+        };
+        routes.unshift(newRoute);
+        showToast(`Ruta "${title}" añadida a nombre de ${author}`);
+      }
+
+      saveRoutes();
+      renderRoutes();
+      closeRouteModal();
+    }
+
+    // =====================================================================
+    // MODALES DE PARKING, COMPARTIR Y CONFIRMACIÓN
+    // =====================================================================
+    function openParkingModal() {
+      const modal = document.getElementById('parking-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeParkingModal() {
+      const modal = document.getElementById('parking-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openShareModal() {
+      const modal = document.getElementById('share-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeShareModal() {
+      const modal = document.getElementById('share-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Copiar texto formateado para WhatsApp usando execCommand('copy')
+    function copyWhatsAppSummary() {
+      let text = '🥾 *RUTAS DE SENDERISMO (WIKILOC)* 🏔️\n\n';
+      routes.forEach((r, idx) => {
+        const icon = r.tier === 'God' ? '👑' : r.tier === 'Top' ? '🔥' : '🥾';
+        text += `${idx + 1}. *${r.title}* [${icon} ${r.tier} | ${r.km}]\n`;
+        text += `   👤 Propuesta por: ${r.author}\n`;
+        if (r.hasParking && r.parkingType === 'son-marroig') {
+          text += `   🅿️ Parking Finca Son Marroig (Mín. 1€ / 30min, máx 30€/día)\n`;
+        }
+        text += `   🔗 ${r.link}\n\n`;
+      });
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('¡Lista copiada! Ya puedes pegarla en WhatsApp');
+      } catch (err) {
+        showToast('No se pudo copiar automáticamente', 'error');
+      }
+      document.body.removeChild(textarea);
+      closeShareModal();
+    }
+
+    // Exportar JSON
+    function exportJSON() {
+      const dataStr = JSON.stringify(routes, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rutas-senderismo-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo JSON descargado');
+    }
+
+    // Importar JSON
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported) && imported.length > 0 && imported[0].title) {
+            routes = imported;
+            saveRoutes();
+            renderRoutes();
+            closeShareModal();
+            showToast(`Se han cargado ${routes.length} rutas correctamente`);
+          } else {
+            showToast('El archivo JSON no tiene el formato correcto', 'error');
+          }
+        } catch (err) {
+          showToast('Error al leer el archivo JSON', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Confirmaciones sin alert/confirm nativos
+    let pendingConfirmCallback = null;
+
+    function openConfirmModal(title, message, callback) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      pendingConfirmCallback = callback;
+
+      const btn = document.getElementById('confirm-action-btn');
+      btn.onclick = () => {
+        if (pendingConfirmCallback) pendingConfirmCallback();
+        closeConfirmModal();
+      };
+
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmCallback = null;
+    }
+
+    function confirmDeleteRoute(id) {
+      const route = routes.find(r => r.id === id);
+      if (!route) return;
+      openConfirmModal(
+        '¿Eliminar esta ruta?',
+        `Se borrará "${route.title}" de la lista guardada.`,
+        () => {
+          routes = routes.filter(r => r.id !== id);
+          saveRoutes();
+          renderRoutes();
+          showToast('Ruta eliminada');
+        }
+      );
+    }
+
+    function confirmRestoreDefaults() {
+      openConfirmModal(
+        '¿Restaurar rutas iniciales?',
+        'Volverán a aparecer las 5 rutas originales de Marti y se borrarán los cambios locales.',
+        () => {
+          routes = JSON.parse(JSON.stringify(INITIAL_ROUTES));
+          saveRoutes();
+          resetAllFilters();
+          showToast('Rutas iniciales de Marti restauradas');
+        }
+      );
+    }
+
+    // Notificaciones flotantes (Toast)
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-red-600' : 'bg-forest-900';
+      const iconClass = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-emerald-400';
+
+      toast.className = `${bgClass} text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium pointer-events-auto transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<i class="fa-solid ${iconClass}"></i><span>${escapeHTML(message)}</span>`;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Utilidad para prevenir XSS
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
