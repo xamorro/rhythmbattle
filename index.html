@@ -811,8 +811,7 @@
         }
         lines.push('');
       });
-      navigator.clipboard.writeText(lines.join('
-')).then(() => {
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
         showToast('Lista copiada para pegar en WhatsApp');
       });
     }
