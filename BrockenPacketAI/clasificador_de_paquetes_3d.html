@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Clasificador de Paquetes 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Inter:wght@600;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #262b34;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+
+    /* HUD estilo Unity clásico de la captura */
+    #hud {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hud-line {
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: clamp(1.1rem, 2.4vw, 1.85rem);
+      color: #ffffff;
+      letter-spacing: 0.5px;
+      text-shadow:
+        -2px -2px 0 #1b1f26,
+         2px -2px 0 #1b1f26,
+        -2px  2px 0 #1b1f26,
+         2px  2px 0 #1b1f26,
+         0px  4px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .hud-line.pop {
+      transform: scale(1.08);
+      color: #ffe066;
+    }
+
+    .hud-line.danger {
+      transform: scale(1.08);
+      color: #ff6b6b;
+    }
+
+    /* Controles superiores derechos */
+    #top-controls {
+      position: absolute;
+      top: 18px;
+      right: 20px;
+      z-index: 15;
+      display: flex;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      background: rgba(30, 35, 44, 0.82);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(48, 56, 70, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Botones táctiles / visuales inferiores para acceso rápido */
+    #bottom-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 92%;
+      max-width: 540px;
+    }
+
+    .piston-buttons {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .piston-btn {
+      flex: 1;
+      max-width: 140px;
+      padding: 12px 10px;
+      border-radius: 14px;
+      border: 3px solid #1e2229;
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: 1.25rem;
+      color: #16181d;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #1e2229, 0 10px 18px rgba(0, 0, 0, 0.4);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .piston-btn:active, .piston-btn.pressed {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #1e2229, 0 4px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-q { background: linear-gradient(180deg, #6dc4ff 0%, #3d9be9 100%); }
+    .btn-w { background: linear-gradient(180deg, #ff6b7a 0%, #dc3c4d 100%); }
+    .btn-e { background: linear-gradient(180deg, #6ee777 0%, #3cc447 100%); }
+
+    .hint-pill {
+      background: rgba(24, 28, 36, 0.75);
+      color: #e2e8f0;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: center;
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Textos flotantes 2D proyectados desde el 3D */
+    #floating-feedback {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 11;
+    }
+
+    .float-label {
+      position: absolute;
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: 1.4rem;
+      transform: translate(-50%, -50%);
+      text-shadow: 0 3px 6px rgba(0, 0, 0, 0.7), -1px -1px 0 #111, 1px -1px 0 #111, -1px 1px 0 #111, 1px 1px 0 #111;
+      animation: floatUp 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(0.95); }
+    }
+
+    /* Modal de Inicio y Game Over */
+    #overlay-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 19, 26, 0.68);
+      backdrop-filter: blur(7px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+      transition: opacity 0.25s ease;
+    }
+
+    #overlay-modal.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, #323946 0%, #20252e 100%);
+      border: 3px solid #f59e0b;
+      border-radius: 24px;
+      padding: 24px 26px;
+      max-width: 490px;
+      width: 100%;
+      text-align: center;
+      color: #fff;
+      box-shadow: 0 26px 56px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      max-height: 94vh;
+      overflow-y: auto;
+    }
+
+    .menu-badge {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: clamp(1.55rem, 3.8vw, 2.05rem);
+      color: #fbbf24;
+      margin-bottom: 6px;
+      line-height: 1.15;
+      text-shadow: 0 3px 0 #181b20;
+    }
+
+    .modal-desc {
+      color: #cbd5e1;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    /* Récord destacado en el menú */
+    .record-banner {
+      background: rgba(15, 18, 24, 0.6);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 12px;
+      padding: 8px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+    }
+
+    .record-banner span {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .record-banner strong {
+      font-family: 'Alfa Slab One', Georgia, serif;
+      color: #fbbf24;
+      font-size: 1.1rem;
+    }
+
+    /* Selector de Dificultad */
+    .section-label {
+      text-align: left;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+
+    .difficulty-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .diff-option {
+      background: rgba(20, 24, 32, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 6px;
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .diff-option:hover {
+      border-color: rgba(251, 191, 36, 0.5);
+      background: rgba(35, 42, 54, 0.85);
+    }
+
+    .diff-option.active {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: #fbbf24;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px #fbbf24;
+    }
+
+    .diff-option .diff-icon {
+      font-size: 1.25rem;
+    }
+
+    .diff-option .diff-name {
+      font-weight: 800;
+      font-size: 0.8rem;
+    }
+
+    .diff-option .diff-sub {
+      font-size: 0.68rem;
+      color: #94a3b8;
+    }
+
+    .diff-option.active .diff-sub {
+      color: #fde68a;
+    }
+
+    /* Guía visual de teclas Q W E en el menú */
+    .controls-guide {
+      background: rgba(15, 18, 24, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-around;
+      gap: 8px;
+    }
+
+    .guide-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .key-cap {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: 0.95rem;
+      color: #16181d;
+      border: 2px solid #181b20;
+      box-shadow: 0 3px 0 #181b20;
+    }
+
+    .key-q { background: #6dc4ff; }
+    .key-w { background: #ff6b7a; }
+    .key-e { background: #6ee777; }
+
+    .stats-box {
+      background: rgba(15, 18, 24, 0.6);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .stat-item span {
+      display: block;
+      font-size: 0.7rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-item strong {
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: 1.25rem;
+      color: #ffffff;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      color: #18181b;
+      font-family: 'Alfa Slab One', Georgia, serif;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #92400e, 0 10px 20px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #92400e;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      background: rgba(30, 35, 44, 0.8);
+      color: #e2e8f0;
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(48, 56, 70, 0.95);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- HUD Superior Izquierdo (visible en partida) -->
+    <div id="hud" style="display: none;">
+      <div id="hud-lost" class="hud-line">Paquetes perdidos: 0 / 3</div>
+      <div id="hud-money" class="hud-line">Dinero: 0 €</div>
+      <div id="hud-highscore" class="hud-line">HighScore: 0 €</div>
+    </div>
+
+    <!-- Controles superiores -->
+    <div id="top-controls">
+      <button id="btn-menu" class="icon-btn" style="display: none;" title="Volver al menú principal">🏠 Menú</button>
+      <button id="btn-camera" class="icon-btn" title="Cambiar ángulo de cámara">🎥 Cámara</button>
+      <button id="btn-sound" class="icon-btn" title="Activar/Silenciar sonido">🔊 Sonido</button>
+    </div>
+
+    <!-- Capa de etiquetas flotantes -->
+    <div id="floating-feedback"></div>
+
+    <!-- Barra inferior interactiva (visible en partida) -->
+    <div id="bottom-bar" style="display: none;">
+      <div class="piston-buttons">
+        <button class="piston-btn btn-q" data-key="q"><span>Q</span> 🔵</button>
+        <button class="piston-btn btn-w" data-key="w"><span>W</span> 🔴</button>
+        <button class="piston-btn btn-e" data-key="e"><span>E</span> 🟢</button>
+      </div>
+      <div class="hint-pill">Pulsa <strong>Q</strong>, <strong>W</strong>, <strong>E</strong> o toca los pistones para clasificar cada paquete</div>
+    </div>
+
+    <!-- Menú Principal y Pantalla de Fin de Turno -->
+    <div id="overlay-modal">
+      <div class="modal-card">
+        <div id="modal-badge" class="menu-badge">PLANTA LOGÍSTICA 3D</div>
+        <h1 id="modal-title" class="modal-title">CLASIFICADOR EXPRESS</h1>
+        <p id="modal-desc" class="modal-desc">
+          Acciona los pistones neumáticos en el momento exacto para enviar cada paquete a su tolva de color.
+        </p>
+
+        <!-- Récord actual (se muestra en el menú principal) -->
+        <div id="menu-record-banner" class="record-banner">
+          <span>🏆 Récord actual</span>
+          <strong id="menu-highscore">0 €</strong>
+        </div>
+
+        <!-- Selector de dificultad (se muestra en el menú principal) -->
+        <div id="menu-setup">
+          <div class="section-label">Selecciona modo de turno</div>
+          <div class="difficulty-grid">
+            <button type="button" class="diff-option active" data-mode="normal">
+              <span class="diff-icon">📦</span>
+              <span class="diff-name">Normal</span>
+              <span class="diff-sub">3 fallos máx.</span>
+            </button>
+            <button type="button" class="diff-option" data-mode="rush">
+              <span class="diff-icon">⚡</span>
+              <span class="diff-name">Hora Punta</span>
+              <span class="diff-sub">+50% dinero</span>
+            </button>
+            <button type="button" class="diff-option" data-mode="practice">
+              <span class="diff-icon">♾️</span>
+              <span class="diff-name">Práctica</span>
+              <span class="diff-sub">Sin límite</span>
+            </button>
+          </div>
+
+          <div class="section-label">Controles de pistones</div>
+          <div class="controls-guide">
+            <div class="guide-item"><span class="key-cap key-q">Q</span> Azul</div>
+            <div class="guide-item"><span class="key-cap key-w">W</span> Rojo</div>
+            <div class="guide-item"><span class="key-cap key-e">E</span> Verde</div>
+          </div>
+        </div>
+
+        <!-- Resumen de partida (se muestra en Game Over) -->
+        <div id="modal-stats" class="stats-box" style="display: none;">
+          <div class="stat-item">
+            <span>Dinero</span>
+            <strong id="final-money">0 €</strong>
+          </div>
+          <div class="stat-item">
+            <span>Paquetes</span>
+            <strong id="final-sorted">0</strong>
+          </div>
+          <div class="stat-item">
+            <span>HighScore</span>
+            <strong id="final-highscore">0 €</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-start" class="primary-btn">▶ JUGAR</button>
+          <button id="btn-back-menu" class="secondary-btn" style="display: none;">Volver al Menú Principal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * CLASIFICADOR DE PAQUETES 3D (LOW-POLY)
+     * Recreación web jugable en Three.js inspirada en la captura original de Unity.
+     * ============================================================================
+     */
+
+    // --- 1. CONFIGURACIÓN Y ESTADO DEL JUEGO ---
+    const COLORS = {
+      BLUE:  { id: 'BLUE',  key: 'q', hex: 0x4aa8f0, css: '#4aa8f0', z: -4.2, name: 'Azul' },
+      RED:   { id: 'RED',   key: 'w', hex: 0xd94151, css: '#e04858', z:  0.0, name: 'Rojo' },
+      GREEN: { id: 'GREEN', key: 'e', hex: 0x52c95a, css: '#52c95a', z:  4.2, name: 'Verde' }
+    };
+    const COLOR_LIST = [COLORS.BLUE, COLORS.RED, COLORS.GREEN];
+
+    const DIFFICULTIES = {
+      normal: {
+        name: 'Normal',
+        maxLost: 3,
+        baseSpeed: 4.4,
+        baseSpawn: 2.35,
+        rewardMult: 1.0,
+        infinite: false
+      },
+      rush: {
+        name: 'Hora Punta',
+        maxLost: 3,
+        baseSpeed: 6.2,
+        baseSpawn: 1.65,
+        rewardMult: 1.5,
+        infinite: false
+      },
+      practice: {
+        name: 'Práctica',
+        maxLost: Infinity,
+        baseSpeed: 4.2,
+        baseSpawn: 2.4,
+        rewardMult: 1.0,
+        infinite: true
+      }
+    };
+
+    const state = {
+      screen: 'menu', // 'menu' | 'playing' | 'gameover'
+      mode: 'normal',
+      lostPackages: 0,
+      maxLost: 3,
+      sortedCount: 0,
+      money: 0,
+      highScore: parseInt(localStorage.getItem('factory_sorter_highscore') || '0', 10),
+      combo: 0,
+      beltSpeed: 4.4,
+      spawnInterval: 2.35,
+      spawnTimer: 0.6,
+      soundEnabled: true,
+      cameraPreset: 0,
+      shakeTime: 0
+    };
+
+    // --- 2. SINTETIZADOR DE AUDIO PROCEDURAL (WEB AUDIO API) ---
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, endFreq, duration, type = 'triangle', gainVal = 0.15) {
+        if (!state.soundEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playPiston() {
+        this.playTone(170, 65, 0.12, 'sawtooth', 0.14);
+      }
+
+      playHit() {
+        this.playTone(320, 520, 0.11, 'square', 0.12);
+      }
+
+      playSuccess(combo) {
+        const pitchBoost = Math.min(combo * 35, 280);
+        this.playTone(523.25 + pitchBoost, 659.25 + pitchBoost, 0.12, 'triangle', 0.18);
+        setTimeout(() => {
+          this.playTone(659.25 + pitchBoost, 1046.5 + pitchBoost, 0.18, 'triangle', 0.18);
+        }, 70);
+      }
+
+      playError() {
+        this.playTone(190, 85, 0.28, 'sawtooth', 0.2);
+      }
+    }
+
+    const sfx = new SoundEffects();
+
+    // --- 3. INICIALIZACIÓN DE ESCENA THREE.JS ---
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x525a69);
+    scene.fog = new THREE.Fog(0x525a69, 24, 52);
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 0.1, 100);
+    const CAMERA_PRESETS = [
+      { pos: new THREE.Vector3(-4.8, 9.6, 12.6), look: new THREE.Vector3(0.4, 1.3, -1.6) }, // Ángulo fiel a la captura
+      { pos: new THREE.Vector3(0.0, 14.5, 11.2), look: new THREE.Vector3(0.2, 0.8, -0.8) },  // Vista cenital táctica
+      { pos: new THREE.Vector3(-8.5, 7.2, 8.8),  look: new THREE.Vector3(1.2, 1.4, -0.5) }   // Vista lateral pistones
+    ];
+    camera.position.copy(CAMERA_PRESETS[0].pos);
+    camera.lookAt(CAMERA_PRESETS[0].look);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // --- 4. ILUMINACIÓN ---
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x475569, 0.72);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    dirLight.position.set(-11, 18, 9);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 45;
+    const d = 16;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0008;
+    scene.add(dirLight);
+
+    // --- 5. CONSTRUCCIÓN DEL ENTORNO INDUSTRIAL LOW-POLY ---
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // Materiales compartidos
+    const matFloor = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, roughness: 0.85, metalness: 0.05 });
+    const matWall = new THREE.MeshStandardMaterial({ color: 0x5c6473, roughness: 0.8 });
+    const matTrimYellow = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 });
+    const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.5, metalness: 0.35 });
+    const matMetalLight = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.45, metalness: 0.25 });
+    const matRollerGold = new THREE.MeshStandardMaterial({ color: 0xc2a856, roughness: 0.4, metalness: 0.3 });
+    const matRollerDark = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.45, metalness: 0.35 });
+    const matBoxCardboard = new THREE.MeshStandardMaterial({ color: 0xd97b43, roughness: 0.75 });
+    const matBoxTape = new THREE.MeshStandardMaterial({ color: 0xf3b37a, roughness: 0.6 });
+
+    // Suelo de la nave
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(36, 0.5, 36), matFloor);
+    floor.position.set(0, -0.25, 0);
+    floor.receiveShadow = true;
+    worldGroup.add(floor);
+
+    // Paredes trasera e izquierda con franja amarilla y ventanas
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(36, 11, 0.8), matWall);
+    backWall.position.set(0, 5.2, -13.5);
+    backWall.receiveShadow = true;
+    worldGroup.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 11, 36), matWall);
+    leftWall.position.set(-14.5, 5.2, 0);
+    leftWall.receiveShadow = true;
+    worldGroup.add(leftWall);
+
+    const backStripe = new THREE.Mesh(new THREE.BoxGeometry(35.8, 0.55, 0.9), matTrimYellow);
+    backStripe.position.set(0, 5.4, -13.45);
+    worldGroup.add(backStripe);
+
+    const leftStripe = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 35.8), matTrimYellow);
+    leftStripe.position.set(-14.45, 5.4, 0);
+    worldGroup.add(leftStripe);
+
+    // Ventanas industriales en la pared del fondo
+    const matWindowFrame = new THREE.MeshStandardMaterial({ color: 0x3b4250, roughness: 0.6 });
+    const matWindowGlass = new THREE.MeshStandardMaterial({
+      color: 0xdbeafe,
+      emissive: 0x93c5fd,
+      emissiveIntensity: 0.35,
+      roughness: 0.2
+    });
+    [-8.5, -1.5, 5.5].forEach((wx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.0, 0.25), matWindowFrame);
+      frame.position.set(wx, 7.6, -13.05);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.5, 0.3), matWindowGlass);
+      glass.position.set(wx, 7.6, -13.03);
+      worldGroup.add(frame, glass);
+    });
+
+    // Barandilla amarilla de seguridad a la izquierda (igual que en la captura)
+    const railGroup = new THREE.Group();
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 22), matTrimYellow);
+    topRail.position.set(-7.2, 1.65, -1.5);
+    topRail.castShadow = true;
+    const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 22), matTrimYellow);
+    midRail.position.set(-7.2, 0.95, -1.5);
+    railGroup.add(topRail, midRail);
+
+    for (let z = -11.5; z <= 8.5; z += 2.5) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 0.22), matMetalDark);
+      post.position.set(-7.2, 0.92, z);
+      post.castShadow = true;
+      railGroup.add(post);
+    }
+    worldGroup.add(railGroup);
+
+    // Cinta transportadora secundaria decorativa detrás de la barandilla
+    const sideBeltFrame = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 21), matMetalLight);
+    sideBeltFrame.position.set(-8.6, 0.75, -1.8);
+    sideBeltFrame.castShadow = true;
+    sideBeltFrame.receiveShadow = true;
+    worldGroup.add(sideBeltFrame);
+
+    // --- 6. CINTA TRANSPORTADORA PRINCIPAL Y TÚNEL DISPENSADOR ---
+    const beltGroup = new THREE.Group();
+    worldGroup.add(beltGroup);
+
+    // Raíles laterales blancos/metálicos de la cinta principal
+    const railLeft = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.75, 22.5), matMetalLight);
+    railLeft.position.set(-1.35, 0.42, -1.2);
+    railLeft.castShadow = true;
+    railLeft.receiveShadow = true;
+
+    const railRight = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.75, 22.5), matMetalLight);
+    railRight.position.set(1.35, 0.42, -1.2);
+    railRight.castShadow = true;
+    railRight.receiveShadow = true;
+
+    const beltBed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 22.5), matMetalDark);
+    beltBed.position.set(0, 0.25, -1.2);
+    beltBed.receiveShadow = true;
+
+    beltGroup.add(railLeft, railRight, beltBed);
+
+    // Rodillos giratorios (alternando dorado y gris oscuro como en la imagen)
+    const rollers = [];
+    const rollerGeo = new THREE.CylinderGeometry(0.22, 0.22, 2.38, 12);
+    rollerGeo.rotateZ(Math.PI / 2);
+
+    let rollerIndex = 0;
+    for (let z = -12.0; z <= 9.8; z += 0.48) {
+      const mat = rollerIndex % 2 === 0 ? matRollerGold : matRollerDark;
+      const roller = new THREE.Mesh(rollerGeo, mat);
+      roller.position.set(0, 0.54, z);
+      roller.receiveShadow = true;
+      roller.castShadow = true;
+      beltGroup.add(roller);
+      rollers.push(roller);
+      rollerIndex++;
+    }
+
+    // Túnel dispensador al fondo de la cinta
+    const tunnelGroup = new THREE.Group();
+    tunnelGroup.position.set(0, 0, -9.2);
+
+    const tunnelLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 5.2), matMetalLight);
+    tunnelLeftWall.position.set(-1.45, 1.4, 0);
+    tunnelLeftWall.castShadow = true;
+    tunnelLeftWall.receiveShadow = true;
+
+    const tunnelRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 5.2), matMetalLight);
+    tunnelRightWall.position.set(1.45, 1.4, 0);
+    tunnelRightWall.castShadow = true;
+    tunnelRightWall.receiveShadow = true;
+
+    const tunnelRoof = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.5, 5.2), matMetalLight);
+    tunnelRoof.position.set(0, 2.85, 0);
+    tunnelRoof.castShadow = true;
+
+    const tunnelBack = new THREE.Mesh(new THREE.BoxGeometry(3.35, 3.1, 0.4), matMetalDark);
+    tunnelBack.position.set(0, 1.55, -2.5);
+
+    // Detalles naranjas en la boca del túnel
+    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.35), matTrimYellow);
+    trimL.position.set(-1.45, 0.65, 2.48);
+    const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.35), matTrimYellow);
+    trimR.position.set(1.45, 0.65, 2.48);
+
+    // Tolva superior sobre el túnel
+    const topHopperBase = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 1.7), matMetalDark);
+    topHopperBase.position.set(0, 3.35, 0.5);
+    const topHopperRim = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 2.2), matMetalLight);
+    topHopperRim.position.set(0, 3.8, 0.5);
+    topHopperRim.castShadow = true;
+
+    tunnelGroup.add(
+      tunnelLeftWall, tunnelRightWall, tunnelRoof, tunnelBack,
+      trimL, trimR, topHopperBase, topHopperRim
+    );
+    worldGroup.add(tunnelGroup);
+
+    // --- 7. PILA DE CAJAS DECORATIVAS AL FONDO DERECHA ---
+    const decorBoxes = [
+      { x: 5.5, y: 0.55, z: -8.5, s: 1.1 },
+      { x: 6.8, y: 0.55, z: -8.3, s: 1.15 },
+      { x: 8.1, y: 0.55, z: -8.6, s: 1.1 },
+      { x: 5.8, y: 0.55, z: -7.1, s: 1.05 },
+      { x: 7.2, y: 0.55, z: -7.0, s: 1.2 },
+      { x: 8.5, y: 0.55, z: -7.2, s: 1.05 },
+      { x: 6.1, y: 1.65, z: -8.2, s: 1.05 },
+      { x: 7.4, y: 1.65, z: -8.0, s: 1.1 },
+      { x: 6.6, y: 1.65, z: -6.9, s: 1.0 },
+      { x: 6.8, y: 2.65, z: -7.8, s: 0.95 },
+      { x: 4.3, y: 0.45, z: -6.5, s: 0.85 },
+      { x: 5.2, y: 0.45, z: -6.1, s: 0.85 }
+    ];
+
+    decorBoxes.forEach((b) => {
+      const boxGroup = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(b.s, b.s, b.s), matBoxCardboard);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(b.s * 1.02, b.s * 0.22, b.s * 1.02), matBoxTape);
+      boxGroup.add(body, tape);
+      boxGroup.position.set(b.x, b.y, b.z);
+      boxGroup.rotation.y = (Math.random() - 0.5) * 0.35;
+      worldGroup.add(boxGroup);
+    });
+
+    // --- 8. CARRILES EN EL SUELO Y TOLVAS RECEPTORAS (DERECHA) ---
+    const hoppers = [];
+
+    function createLaneAndHopper(colorObj) {
+      const z = colorObj.z;
+
+      // Franja de suelo tipo paso de cebra con bordes de color
+      const laneGroup = new THREE.Group();
+      const borderMat = new THREE.MeshStandardMaterial({ color: colorObj.hex, roughness: 0.5 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.65 });
+      const darkStripeMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.65 });
+
+      const laneWidth = 2.4;
+      const laneLength = 4.3;
+      const laneX = 3.85;
+
+      const topBorder = new THREE.Mesh(new THREE.BoxGeometry(laneLength, 0.04, 0.26), borderMat);
+      topBorder.position.set(laneX, 0.02, z - laneWidth / 2);
+      topBorder.receiveShadow = true;
+
+      const bottomBorder = new THREE.Mesh(new THREE.BoxGeometry(laneLength, 0.04, 0.26), borderMat);
+      bottomBorder.position.set(laneX, 0.02, z + laneWidth / 2);
+      bottomBorder.receiveShadow = true;
+
+      const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(laneLength, 0.03, 0.62), whiteMat);
+      stripe1.position.set(laneX, 0.015, z - 0.62);
+      stripe1.receiveShadow = true;
+
+      const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(laneLength, 0.03, 0.62), darkStripeMat);
+      stripe2.position.set(laneX, 0.015, z);
+      stripe2.receiveShadow = true;
+
+      const stripe3 = new THREE.Mesh(new THREE.BoxGeometry(laneLength, 0.03, 0.62), whiteMat);
+      stripe3.position.set(laneX, 0.015, z + 0.62);
+      stripe3.receiveShadow = true;
+
+      laneGroup.add(topBorder, bottomBorder, stripe1, stripe2, stripe3);
+
+      // Estructura de la tolva receptora
+      const hopperGroup = new THREE.Group();
+      hopperGroup.position.set(6.4, 0, z);
+
+      const legGeo = new THREE.BoxGeometry(0.45, 1.5, 2.2);
+      const legLeft = new THREE.Mesh(legGeo, matMetalLight);
+      legLeft.position.set(-0.75, 0.75, 0);
+      legLeft.castShadow = true;
+      legLeft.receiveShadow = true;
+
+      const legRight = new THREE.Mesh(legGeo, matMetalLight);
+      legRight.position.set(0.75, 0.75, 0);
+      legRight.castShadow = true;
+      legRight.receiveShadow = true;
+
+      // Embudo superior hueco
+      const funnelBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 2.1), matMetalDark);
+      funnelBase.position.set(0, 1.65, 0);
+      funnelBase.castShadow = true;
+
+      const rimY = 2.15;
+      const rimThickness = 0.36;
+      const rimHeight = 0.55;
+      const rimSize = 2.55;
+
+      const rimN = new THREE.Mesh(new THREE.BoxGeometry(rimSize, rimHeight, rimThickness), matMetalLight);
+      rimN.position.set(0, rimY, -rimSize / 2 + rimThickness / 2);
+      rimN.castShadow = true;
+
+      const rimS = new THREE.Mesh(new THREE.BoxGeometry(rimSize, rimHeight, rimThickness), matMetalLight);
+      rimS.position.set(0, rimY, rimSize / 2 - rimThickness / 2);
+      rimS.castShadow = true;
+
+      const rimW = new THREE.Mesh(new THREE.BoxGeometry(rimThickness, rimHeight, rimSize), matMetalLight);
+      rimW.position.set(-rimSize / 2 + rimThickness / 2, rimY, 0);
+      rimW.castShadow = true;
+
+      const rimE = new THREE.Mesh(new THREE.BoxGeometry(rimThickness, rimHeight, rimSize), matMetalLight);
+      rimE.position.set(rimSize / 2 - rimThickness / 2, rimY, 0);
+      rimE.castShadow = true;
+
+      // Aro luminoso del color correspondiente en el borde de la tolva
+      const indicatorMat = new THREE.MeshStandardMaterial({
+        color: colorObj.hex,
+        emissive: colorObj.hex,
+        emissiveIntensity: 0.15,
+        roughness: 0.4
+      });
+      const indicatorRim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.25, rimSize * 0.85), indicatorMat);
+      indicatorRim.position.set(-rimSize / 2 - 0.05, rimY - 0.1, 0);
+
+      // Agujero oscuro interior
+      const chuteHole = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.1, 1.75),
+        new THREE.MeshBasicMaterial({ color: 0x111827 })
+      );
+      chuteHole.position.set(0, 1.95, 0);
+
+      hopperGroup.add(legLeft, legRight, funnelBase, rimN, rimS, rimW, rimE, indicatorRim, chuteHole);
+      worldGroup.add(laneGroup, hopperGroup);
+
+      hoppers.push({
+        colorObj,
+        group: hopperGroup,
+        indicatorMat,
+        flashTimer: 0,
+        x: 6.4,
+        z
+      });
+    }
+
+    COLOR_LIST.forEach(createLaneAndHopper);
+
+    // --- 9. PISTONES NEUMÁTICOS (Q, W, E) CON INSIGNIAS 3D ---
+    const pistons = {};
+    const clickablePistonMeshes = [];
+
+    function createKeyBadgeTexture(letter) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      // Círculo exterior oscuro
+      ctx.beginPath();
+      ctx.arc(128, 128, 118, 0, Math.PI * 2);
+      ctx.fillStyle = '#1f242d';
+      ctx.fill();
+
+      // Anillo naranja dorado como en la captura
+      ctx.beginPath();
+      ctx.arc(128, 128, 104, 0, Math.PI * 2);
+      const grad = ctx.createLinearGradient(0, 20, 0, 236);
+      grad.addColorStop(0, '#f59e0b');
+      grad.addColorStop(1, '#b45309');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Borde interior sutil
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#fde68a';
+      ctx.stroke();
+
+      // Letra blanca con contorno negro grueso
+      ctx.font = '900 135px "Alfa Slab One", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = '#16181d';
+      ctx.strokeText(letter.toUpperCase(), 128, 136);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(letter.toUpperCase(), 128, 136);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createPiston(colorObj) {
+      const group = new THREE.Group();
+      group.position.set(-4.1, 0, colorObj.z);
+
+      // Pedestal de anclaje al suelo
+      const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.1), matMetalDark);
+      pedestal.position.set(-0.3, 0.45, 0);
+      pedestal.castShadow = true;
+      pedestal.receiveShadow = true;
+
+      // Carcasa cilíndrica negra del pistón
+      const housingGeo = new THREE.CylinderGeometry(0.68, 0.68, 2.35, 18);
+      housingGeo.rotateZ(Math.PI / 2);
+      const housing = new THREE.Mesh(housingGeo, matMetalDark);
+      housing.position.set(0, 1.25, 0);
+      housing.castShadow = true;
+      housing.receiveShadow = true;
+
+      // Brazo extensible (vástago + anillos + cabezal de color)
+      const armGroup = new THREE.Group();
+      armGroup.position.set(0.85, 1.25, 0);
+
+      const shaftGeo = new THREE.CylinderGeometry(0.24, 0.24, 3.4, 14);
+      shaftGeo.rotateZ(Math.PI / 2);
+      const shaft = new THREE.Mesh(shaftGeo, matMetalLight);
+      shaft.position.set(-1.35, 0, 0);
+      shaft.castShadow = true;
+      armGroup.add(shaft);
+
+      // Anillos amarillos en el vástago
+      [-0.6, -1.3, -2.0].forEach((rx) => {
+        const ringGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.16, 14);
+        ringGeo.rotateZ(Math.PI / 2);
+        const ring = new THREE.Mesh(ringGeo, matTrimYellow);
+        ring.position.set(rx, 0, 0);
+        armGroup.add(ring);
+      });
+
+      // Cabezal empujador del color del pistón
+      const headMat = new THREE.MeshStandardMaterial({ color: colorObj.hex, roughness: 0.35 });
+      const headGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.52, 20);
+      headGeo.rotateZ(Math.PI / 2);
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(0.32, 0, 0);
+      head.castShadow = true;
+      armGroup.add(head);
+
+      // Insignia flotante Q, W, E encima del pistón
+      const badgeTex = createKeyBadgeTexture(colorObj.key);
+      const badgeMat = new THREE.SpriteMaterial({ map: badgeTex, transparent: true });
+      const badge = new THREE.Sprite(badgeMat);
+      badge.position.set(0.15, 2.85, 0);
+      badge.scale.set(1.45, 1.45, 1);
+
+      group.add(pedestal, housing, armGroup, badge);
+      worldGroup.add(group);
+
+      housing.userData.pistonKey = colorObj.key;
+      head.userData.pistonKey = colorObj.key;
+      badge.userData.pistonKey = colorObj.key;
+      clickablePistonMeshes.push(housing, head, badge);
+
+      pistons[colorObj.key] = {
+        colorObj,
+        group,
+        arm: armGroup,
+        badge,
+        extension: 0,
+        phase: 'idle',
+        hitApplied: false
+      };
+    }
+
+    COLOR_LIST.forEach(createPiston);
+
+    // --- 10. PAQUETES Y PARTÍCULAS ---
+    const activePackages = [];
+    const particles = [];
+
+    function createPackageMesh(colorObj) {
+      const pkgGroup = new THREE.Group();
+
+      const boxSize = 0.96;
+      const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(boxSize, boxSize, boxSize), matBoxCardboard);
+      boxMesh.castShadow = true;
+      boxMesh.receiveShadow = true;
+
+      // Cinta de regalo cruzada del color objetivo (Azul, Rojo o Verde)
+      const ribbonMat = new THREE.MeshStandardMaterial({ color: colorObj.hex, roughness: 0.35 });
+      const ribbonX = new THREE.Mesh(new THREE.BoxGeometry(boxSize * 1.03, boxSize * 1.03, 0.2), ribbonMat);
+      const ribbonZ = new THREE.Mesh(new THREE.BoxGeometry(0.2, boxSize * 1.03, boxSize * 1.03), ribbonMat);
+
+      // Lazo superior 3D
+      const bowLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.22), ribbonMat);
+      bowLeft.position.set(-0.14, boxSize * 0.54, 0);
+      bowLeft.rotation.z = 0.35;
+
+      const bowRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.22), ribbonMat);
+      bowRight.position.set(0.14, boxSize * 0.54, 0);
+      bowRight.rotation.z = -0.35;
+
+      pkgGroup.add(boxMesh, ribbonX, ribbonZ, bowLeft, bowRight);
+      return pkgGroup;
+    }
+
+    function spawnPackage() {
+      const colorObj = COLOR_LIST[Math.floor(Math.random() * COLOR_LIST.length)];
+      const mesh = createPackageMesh(colorObj);
+      mesh.position.set(0, 1.24, -10.4);
+      scene.add(mesh);
+
+      activePackages.push({
+        mesh,
+        colorObj,
+        state: 'on_belt', // 'on_belt' | 'launched' | 'falling_end'
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rotSpeed: new THREE.Vector3(0, 0, 0)
+      });
+    }
+
+    function spawnBurstParticles(worldPos, hexColor, count = 16) {
+      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+      const mat = new THREE.MeshBasicMaterial({ color: hexColor });
+
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(worldPos);
+        scene.add(mesh);
+
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.2 + Math.random() * 4.5;
+        particles.push({
+          mesh,
+          vx: Math.cos(angle) * speed,
+          vy: 3.5 + Math.random() * 4.5,
+          vz: Math.sin(angle) * speed,
+          life: 0.55 + Math.random() * 0.3
+        });
+      }
+    }
+
+    // --- 11. FEEDBACK VISUAL Y HUD ---
+    const hudContainer = document.getElementById('hud');
+    const bottomBar = document.getElementById('bottom-bar');
+    const topMenuBtn = document.getElementById('btn-menu');
+    const hudLostEl = document.getElementById('hud-lost');
+    const hudMoneyEl = document.getElementById('hud-money');
+    const hudHighEl = document.getElementById('hud-highscore');
+    const feedbackLayer = document.getElementById('floating-feedback');
+
+    function updateHUD(type = null) {
+      const diff = DIFFICULTIES[state.mode];
+      hudLostEl.textContent = diff.infinite
+        ? `Paquetes perdidos: ${state.lostPackages} / ∞`
+        : `Paquetes perdidos: ${state.lostPackages} / ${state.maxLost}`;
+      hudMoneyEl.textContent = `Dinero: ${state.money} €`;
+      hudHighEl.textContent = `HighScore: ${state.highScore} €`;
+
+      if (type === 'money') {
+        hudMoneyEl.classList.remove('pop');
+        void hudMoneyEl.offsetWidth;
+        hudMoneyEl.classList.add('pop');
+        setTimeout(() => hudMoneyEl.classList.remove('pop'), 220);
+      } else if (type === 'lost') {
+        hudLostEl.classList.remove('danger');
+        void hudLostEl.offsetWidth;
+        hudLostEl.classList.add('danger');
+        setTimeout(() => hudLostEl.classList.remove('danger'), 280);
+      }
+    }
+
+    function showFloatingText(worldPos, text, colorCss) {
+      const projected = worldPos.clone().project(camera);
+      const x = (projected.x * 0.5 + 0.5) * container.clientWidth;
+      const y = (-projected.y * 0.5 + 0.5) * container.clientHeight;
+
+      const label = document.createElement('div');
+      label.className = 'float-label';
+      label.textContent = text;
+      label.style.left = `${x}px`;
+      label.style.top = `${y}px`;
+      label.style.color = colorCss;
+      feedbackLayer.appendChild(label);
+
+      setTimeout(() => label.remove(), 950);
+    }
+
+    // --- 12. LÓGICA DE DISPARO DE PISTÓN Y PUNTUACIÓN ---
+    function triggerPiston(key, isDemo = false) {
+      if (state.screen !== 'playing' && !isDemo) return;
+      const k = key.toLowerCase();
+      const piston = pistons[k];
+      if (!piston) return;
+
+      if (!isDemo) {
+        const btnEl = document.querySelector(`.piston-btn[data-key="${k}"]`);
+        if (btnEl) {
+          btnEl.classList.add('pressed');
+          setTimeout(() => btnEl.classList.remove('pressed'), 130);
+        }
+      }
+
+      if (piston.phase === 'idle') {
+        piston.phase = 'extending';
+        piston.hitApplied = false;
+        if (!isDemo) sfx.playPiston();
+      }
+    }
+
+    function registerSuccess(pkg, hopper) {
+      if (state.screen !== 'playing') return;
+      const diff = DIFFICULTIES[state.mode];
+      state.combo += 1;
+      state.sortedCount += 1;
+      const baseBonus = state.combo >= 3 ? 15 : 10;
+      const bonus = Math.round(baseBonus * diff.rewardMult);
+      state.money += bonus;
+
+      if (state.money > state.highScore && !diff.infinite) {
+        state.highScore = state.money;
+        localStorage.setItem('factory_sorter_highscore', String(state.highScore));
+      }
+
+      // Destello en la tolva
+      hopper.flashTimer = 0.35;
+
+      // Escalar dificultad progresivamente
+      state.beltSpeed = Math.min(9.2, diff.baseSpeed + state.money * 0.013);
+      state.spawnInterval = Math.max(0.9, diff.baseSpawn - state.money * 0.004);
+
+      const hopperPos = hopper.group.position;
+      sfx.playSuccess(state.combo);
+      spawnBurstParticles(hopperPos.clone().add(new THREE.Vector3(0, 2.3, 0)), pkg.colorObj.hex, 18);
+      showFloatingText(
+        hopperPos.clone().add(new THREE.Vector3(0, 2.9, 0)),
+        state.combo >= 3 ? `+${bonus} € (x${state.combo})` : `+${bonus} €`,
+        '#4ade80'
+      );
+      updateHUD('money');
+    }
+
+    function registerLoss(worldPos, reason = '¡Perdido!') {
+      if (state.screen !== 'playing') return;
+      const diff = DIFFICULTIES[state.mode];
+      state.combo = 0;
+      state.lostPackages += 1;
+      state.shakeTime = 0.22;
+      sfx.playError();
+      spawnBurstParticles(worldPos, 0xff4d4d, 14);
+      showFloatingText(worldPos.clone().add(new THREE.Vector3(0, 1.2, 0)), reason, '#ff6b6b');
+      updateHUD('lost');
+
+      if (!diff.infinite && state.lostPackages >= state.maxLost) {
+        endGame();
+      }
+    }
+
+    // --- 13. BUCLE PRINCIPAL DE ACTUALIZACIÓN ---
+    const clock = new THREE.Clock();
+
+    function updateSimulation(dt) {
+      const elapsed = clock.elapsedTime;
+
+      // Rotación suave de las insignias Q, W, E
+      Object.values(pistons).forEach((p, idx) => {
+        p.badge.position.y = 2.85 + Math.sin(elapsed * 3 + idx) * 0.08;
+      });
+
+      // Destello de tolvas al recibir paquete
+      hoppers.forEach((h) => {
+        if (h.flashTimer > 0) {
+          h.flashTimer -= dt;
+          h.indicatorMat.emissiveIntensity = 0.15 + Math.max(0, h.flashTimer) * 2.5;
+        }
+      });
+
+      // Cámara: movimiento orbital sutil en menú o vibración en fallo
+      const basePreset = CAMERA_PRESETS[state.cameraPreset];
+      if (state.screen === 'menu') {
+        camera.position.x = basePreset.pos.x + Math.sin(elapsed * 0.45) * 0.85;
+        camera.position.y = basePreset.pos.y + Math.cos(elapsed * 0.35) * 0.25;
+        camera.position.z = basePreset.pos.z;
+        camera.lookAt(basePreset.look);
+      } else if (state.shakeTime > 0) {
+        state.shakeTime -= dt;
+        const mag = state.shakeTime * 0.65;
+        camera.position.set(
+          basePreset.pos.x + (Math.random() - 0.5) * mag,
+          basePreset.pos.y + (Math.random() - 0.5) * mag,
+          basePreset.pos.z
+        );
+      } else {
+        camera.position.lerp(basePreset.pos, 0.15);
+      }
+
+      if (state.screen === 'gameover') return;
+
+      // Girar rodillos de la cinta (tanto en menú como jugando)
+      const currentSpeed = state.screen === 'menu' ? 3.8 : state.beltSpeed;
+      const rollerSpin = (currentSpeed / 0.22) * dt;
+      for (let i = 0; i < rollers.length; i++) {
+        rollers[i].rotation.x += rollerSpin;
+      }
+
+      // Generación periódica de paquetes (demo en menú o reales en partida)
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnPackage();
+        state.spawnTimer = state.screen === 'menu' ? 2.6 : state.spawnInterval;
+      }
+
+      // En el menú principal, los pistones clasifican automáticamente los paquetes de demostración
+      if (state.screen === 'menu') {
+        for (const pkg of activePackages) {
+          if (pkg.state === 'on_belt' && Math.abs(pkg.mesh.position.z - pkg.colorObj.z) < 0.25) {
+            triggerPiston(pkg.colorObj.key, true);
+          }
+        }
+      }
+
+      // Actualizar pistones
+      const maxReach = 3.25;
+      Object.values(pistons).forEach((p) => {
+        if (p.phase === 'extending') {
+          p.extension += dt * 11.5;
+          if (p.extension >= 1) {
+            p.extension = 1;
+            p.phase = 'retracting';
+          }
+
+          if (!p.hitApplied && p.extension > 0.35) {
+            for (let i = 0; i < activePackages.length; i++) {
+              const pkg = activePackages[i];
+              if (pkg.state === 'on_belt') {
+                const dz = Math.abs(pkg.mesh.position.z - p.colorObj.z);
+                if (dz <= 1.22) {
+                  p.hitApplied = true;
+                  pkg.state = 'launched';
+                  pkg.vx = 10.2;
+                  pkg.vy = 5.4;
+                  pkg.vz = (p.colorObj.z - pkg.mesh.position.z) * 2.2;
+                  pkg.rotSpeed.set(
+                    (Math.random() - 0.5) * 6,
+                    (Math.random() - 0.5) * 6,
+                    -6.5
+                  );
+                  if (state.screen === 'playing') sfx.playHit();
+                  break;
+                }
+              }
+            }
+          }
+        } else if (p.phase === 'retracting') {
+          p.extension -= dt * 5.2;
+          if (p.extension <= 0) {
+            p.extension = 0;
+            p.phase = 'idle';
+          }
+        }
+
+        p.arm.position.x = 0.85 + p.extension * maxReach;
+      });
+
+      // Actualizar paquetes activos
+      for (let i = activePackages.length - 1; i >= 0; i--) {
+        const pkg = activePackages[i];
+
+        if (pkg.state === 'on_belt') {
+          pkg.mesh.position.z += currentSpeed * dt;
+
+          if (pkg.mesh.position.z > 10.1) {
+            pkg.state = 'falling_end';
+            pkg.vy = -1.5;
+            pkg.vz = currentSpeed * 0.75;
+            pkg.rotSpeed.x = 4.5;
+          }
+        } else if (pkg.state === 'launched') {
+          pkg.mesh.position.x += pkg.vx * dt;
+          pkg.mesh.position.y += pkg.vy * dt;
+          pkg.mesh.position.z += pkg.vz * dt;
+          pkg.vy -= 14.5 * dt;
+
+          pkg.mesh.rotation.x += pkg.rotSpeed.x * dt;
+          pkg.mesh.rotation.y += pkg.rotSpeed.y * dt;
+          pkg.mesh.rotation.z += pkg.rotSpeed.z * dt;
+
+          if (pkg.mesh.position.x >= 5.5 && pkg.mesh.position.y <= 2.35) {
+            let matchedHopper = null;
+            for (const h of hoppers) {
+              if (Math.abs(pkg.mesh.position.z - h.z) < 1.35) {
+                matchedHopper = h;
+                break;
+              }
+            }
+
+            if (matchedHopper && matchedHopper.colorObj.id === pkg.colorObj.id) {
+              if (state.screen === 'playing') {
+                registerSuccess(pkg, matchedHopper);
+              } else {
+                matchedHopper.flashTimer = 0.3;
+                spawnBurstParticles(matchedHopper.group.position.clone().add(new THREE.Vector3(0, 2.3, 0)), pkg.colorObj.hex, 12);
+              }
+            } else {
+              registerLoss(pkg.mesh.position.clone(), '¡Tolva incorrecta!');
+            }
+
+            scene.remove(pkg.mesh);
+            activePackages.splice(i, 1);
+            continue;
+          }
+
+          if (pkg.mesh.position.y < 0.4) {
+            registerLoss(pkg.mesh.position.clone(), '¡Caído!');
+            scene.remove(pkg.mesh);
+            activePackages.splice(i, 1);
+            continue;
+          }
+        } else if (pkg.state === 'falling_end') {
+          pkg.mesh.position.y += pkg.vy * dt;
+          pkg.mesh.position.z += pkg.vz * dt;
+          pkg.vy -= 15.0 * dt;
+          pkg.mesh.rotation.x += pkg.rotSpeed.x * dt;
+
+          if (pkg.mesh.position.y < 0.35) {
+            registerLoss(pkg.mesh.position.clone(), '¡Se escapó!');
+            scene.remove(pkg.mesh);
+            activePackages.splice(i, 1);
+            continue;
+          }
+        }
+      }
+
+      // Actualizar partículas
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.vy -= 12 * dt;
+        pt.mesh.rotation.x += 5 * dt;
+        pt.mesh.rotation.y += 5 * dt;
+        pt.mesh.scale.setScalar(Math.max(0.01, pt.life));
+
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      updateSimulation(dt);
+      renderer.render(scene, camera);
+    }
+
+    // --- 14. CONTROLES (TECLADO, RAYCAST 3D Y UI) ---
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      const key = e.key.toLowerCase();
+      if (key === 'q' || key === 'w' || key === 'e') {
+        triggerPiston(key);
+      } else if ((key === ' ' || key === 'enter') && state.screen !== 'playing') {
+        startGame();
+      } else if (key === 'escape' && state.screen === 'playing') {
+        showMainMenu();
+      }
+    });
+
+    // Botones táctiles / clic en barra inferior
+    document.querySelectorAll('.piston-btn').forEach((btn) => {
+      const fire = (e) => {
+        e.preventDefault();
+        triggerPiston(btn.dataset.key);
+      };
+      btn.addEventListener('pointerdown', fire);
+    });
+
+    // Clic o toque directo sobre los pistones 3D en el canvas
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (state.screen !== 'playing') return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickablePistonMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.pistonKey) {
+        triggerPiston(hits[0].object.userData.pistonKey);
+      }
+    });
+
+    // Botones superiores de cámara y sonido
+    document.getElementById('btn-camera').addEventListener('click', () => {
+      state.cameraPreset = (state.cameraPreset + 1) % CAMERA_PRESETS.length;
+      const preset = CAMERA_PRESETS[state.cameraPreset];
+      camera.position.copy(preset.pos);
+      camera.lookAt(preset.look);
+    });
+
+    const soundBtn = document.getElementById('btn-sound');
+    soundBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      soundBtn.textContent = state.soundEnabled ? '🔊 Sonido' : '🔇 Silencio';
+      if (state.soundEnabled) sfx.init();
+    });
+
+    // --- 15. NAVEGACIÓN DE MENÚ, INICIO Y REINICIO DE PARTIDA ---
+    const overlayModal = document.getElementById('overlay-modal');
+    const modalBadge = document.getElementById('modal-badge');
+    const modalTitle = document.getElementById('modal-title');
+    const modalDesc = document.getElementById('modal-desc');
+    const menuRecordBanner = document.getElementById('menu-record-banner');
+    const menuHighscoreEl = document.getElementById('menu-highscore');
+    const menuSetupEl = document.getElementById('menu-setup');
+    const modalStats = document.getElementById('modal-stats');
+    const finalMoneyEl = document.getElementById('final-money');
+    const finalSortedEl = document.getElementById('final-sorted');
+    const finalHighEl = document.getElementById('final-highscore');
+    const startBtn = document.getElementById('btn-start');
+    const backMenuBtn = document.getElementById('btn-back-menu');
+
+    // Selección de dificultad en el menú
+    document.querySelectorAll('.diff-option').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.diff-option').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mode = btn.dataset.mode;
+      });
+    });
+
+    function clearWorldEntities() {
+      activePackages.forEach((p) => scene.remove(p.mesh));
+      activePackages.length = 0;
+      Object.values(pistons).forEach((p) => {
+        p.extension = 0;
+        p.phase = 'idle';
+        p.arm.position.x = 0.85;
+      });
+    }
+
+    function showMainMenu() {
+      state.screen = 'menu';
+      clearWorldEntities();
+
+      // Ocultar HUD de juego y mostrar panel de Menú Principal
+      hudContainer.style.display = 'none';
+      bottomBar.style.display = 'none';
+      topMenuBtn.style.display = 'none';
+
+      modalBadge.textContent = 'PLANTA LOGÍSTICA 3D';
+      modalTitle.textContent = 'CLASIFICADOR EXPRESS';
+      modalDesc.textContent = 'Acciona los pistones neumáticos en el momento exacto para enviar cada paquete a su tolva de color.';
+      menuHighscoreEl.textContent = `${state.highScore} €`;
+
+      menuRecordBanner.style.display = 'flex';
+      menuSetupEl.style.display = 'block';
+      modalStats.style.display = 'none';
+      startBtn.textContent = '▶ JUGAR';
+      backMenuBtn.style.display = 'none';
+
+      overlayModal.classList.remove('hidden');
+      state.spawnTimer = 0.4;
+    }
+
+    function startGame() {
+      sfx.init();
+      clearWorldEntities();
+
+      const diff = DIFFICULTIES[state.mode];
+      state.screen = 'playing';
+      state.lostPackages = 0;
+      state.maxLost = diff.maxLost;
+      state.sortedCount = 0;
+      state.money = 0;
+      state.combo = 0;
+      state.beltSpeed = diff.baseSpeed;
+      state.spawnInterval = diff.baseSpawn;
+      state.spawnTimer = 0.4;
+      state.shakeTime = 0;
+
+      // Restaurar posición fija de cámara
+      const preset = CAMERA_PRESETS[state.cameraPreset];
+      camera.position.copy(preset.pos);
+      camera.lookAt(preset.look);
+
+      // Mostrar HUD y controles de juego
+      hudContainer.style.display = 'flex';
+      bottomBar.style.display = 'flex';
+      topMenuBtn.style.display = 'inline-block';
+
+      updateHUD();
+      overlayModal.classList.add('hidden');
+    }
+
+    function endGame() {
+      state.screen = 'gameover';
+
+      modalBadge.textContent = `MODO ${DIFFICULTIES[state.mode].name.toUpperCase()}`;
+      modalTitle.textContent = '¡Turno Terminado!';
+      modalDesc.textContent = 'Se han perdido 3 paquetes en la línea de montaje. ¿Listo para mejorar tu récord?';
+
+      menuRecordBanner.style.display = 'none';
+      menuSetupEl.style.display = 'none';
+      modalStats.style.display = 'grid';
+
+      finalMoneyEl.textContent = `${state.money} €`;
+      finalSortedEl.textContent = `${state.sortedCount}`;
+      finalHighEl.textContent = `${state.highScore} €`;
+
+      startBtn.textContent = '↻ JUGAR DE NUEVO';
+      backMenuBtn.style.display = 'block';
+
+      overlayModal.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', startGame);
+    backMenuBtn.addEventListener('click', showMainMenu);
+    topMenuBtn.addEventListener('click', showMainMenu);
+
+    // Ajuste responsivo al redimensionar ventana
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // Inicializar en el Menú Principal y arrancar bucle de renderizado
+    showMainMenu();
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>

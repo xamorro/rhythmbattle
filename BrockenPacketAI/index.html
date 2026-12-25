@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Clasificador Express 3D</title>
+  <link rel="stylesheet" href="styles/main.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Cortina de transición suave -->
+    <div id="scene-transition"></div>
+
+    <!-- Controles superiores globales -->
+    <div id="top-controls">
+      <button id="btn-top-back" class="icon-btn" style="display: none;">🗺️ Mapa</button>
+      <button id="btn-camera" class="icon-btn" title="Cambiar ángulo de cámara">🎥 Cámara</button>
+      <button id="btn-music" class="icon-btn" title="Activar/Desactivar música">🎵 Música: OFF</button>
+      <button id="btn-sound" class="icon-btn" title="Activar/Silenciar sonido">🔊 Sonido</button>
+    </div>
+
+    <!-- HUD de Juego (visible en PLAYING) -->
+    <div id="hud">
+      <div id="hud-level-tag" class="hud-tag">NIVEL 1-1 · INTRODUCCIÓN</div>
+      <div id="hud-lost" class="hud-line">Paquetes perdidos: 0 / 3</div>
+      <div id="hud-money" class="hud-line">Dinero: 0 €</div>
+      <div id="hud-highscore" class="hud-line">HighScore: 0 €</div>
+      <div id="hud-goal-wrap" class="goal-wrap">
+        <div id="hud-goal-text" class="goal-text">Objetivo: 0 / 100 €</div>
+        <div class="goal-bar"><div id="hud-goal-fill" class="goal-fill"></div></div>
+      </div>
+      <div id="hud-speed-pill" class="speed-pill">⚡ Cinta: NORMAL</div>
+    </div>
+
+    <!-- Capa de etiquetas flotantes 2D proyectadas desde el 3D -->
+    <div id="floating-feedback"></div>
+
+    <!-- Barra inferior de pistones (visible en PLAYING) -->
+    <div id="bottom-bar">
+      <div class="piston-buttons">
+        <button class="piston-btn btn-q" data-key="q"><span>Q</span> 🔵</button>
+        <button class="piston-btn btn-w" data-key="w"><span>W</span> 🔴</button>
+        <button class="piston-btn btn-e" data-key="e"><span>E</span> 🟢</button>
+      </div>
+      <div id="hint-pill" class="hint-pill">Pulsa Q, W, E o toca los pistones para clasificar cada paquete</div>
+    </div>
+
+    <!-- UI del Mapa de Mundos 3D (visible en WORLD_MAP) -->
+    <div id="world-map-ui">
+      <div class="map-left-actions">
+        <button id="btn-map-menu" class="icon-btn">🏠 Menú</button>
+        <button id="btn-switch-world" class="icon-btn">🌍 MUNDO 2</button>
+      </div>
+
+      <div class="world-banner">
+        <div id="world-banner-code" class="world-code">MUNDO 1</div>
+        <div class="world-name-pill">
+          <span id="world-banner-name">Praderas Logísticas</span>
+          <span id="world-stars-count" class="world-stars-badge">★ 0 / 15</span>
+        </div>
+      </div>
+
+      <div class="map-node-card">
+        <div class="map-node-top">
+          <span id="map-node-id" class="map-node-id">NIVEL 1-1</span>
+          <div id="map-node-stars" class="map-node-stars"></div>
+        </div>
+        <div class="map-node-body">
+          <div class="map-node-info">
+            <h3 id="map-node-title">Introducción</h3>
+            <p id="map-node-desc">Aprende el ritmo de la cinta y clasifica cada paquete en su tolva.</p>
+            <span id="map-node-goal" class="map-node-goal">Objetivo: 100 €</span>
+          </div>
+          <div class="map-node-controls">
+            <button id="btn-map-prev" class="step-btn" title="Nodo anterior">◀</button>
+            <button id="btn-enter-level" class="enter-level-btn">▶ ENTRAR AL NIVEL</button>
+            <button id="btn-map-next" class="step-btn" title="Siguiente nodo">▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menú Principal (visible en MENU sobre fábrica demo 3D) -->
+    <div id="menu-overlay" class="overlay-screen">
+      <div class="modal-card">
+        <div class="menu-badge">PLANTA LOGÍSTICA 3D</div>
+        <h1 class="modal-title">CLASIFICADOR EXPRESS 3D</h1>
+        <p class="modal-desc">
+          Supera los mundos logísticos o pon a prueba tus reflejos en los modos arcade rápidos.
+        </p>
+
+        <div class="summary-strip">
+          <div class="summary-cell">
+            <span>🏆 HighScore</span>
+            <strong id="menu-highscore">0 €</strong>
+          </div>
+          <div class="summary-cell">
+            <span>💰 Acumulado</span>
+            <strong id="menu-total-money">0 €</strong>
+          </div>
+          <div class="summary-cell">
+            <span>★ Estrellas</span>
+            <strong id="menu-total-stars">0 / 30 ★</strong>
+          </div>
+        </div>
+
+        <button id="btn-play-story" class="primary-btn">▶ JUGAR (MODO MUNDOS)</button>
+
+        <div class="section-label">Modos Arcade Rápidos</div>
+        <div class="arcade-grid">
+          <button type="button" class="arcade-btn" data-arcade-mode="normal">
+            <span class="diff-icon">📦</span>
+            <span class="diff-name">Turno Normal</span>
+            <span class="diff-sub">3 fallos · Progresivo</span>
+          </button>
+          <button type="button" class="arcade-btn" data-arcade-mode="rush">
+            <span class="diff-icon">⚡</span>
+            <span class="diff-name">Hora Punta</span>
+            <span class="diff-sub">Rápido · +50% €</span>
+          </button>
+          <button type="button" class="arcade-btn" data-arcade-mode="practice">
+            <span class="diff-icon">♾️</span>
+            <span class="diff-name">Modo Práctica</span>
+            <span class="diff-sub">Fallos ∞ · Libre</span>
+          </button>
+        </div>
+
+        <div class="controls-guide">
+          <div class="guide-item"><span class="key-cap key-q">Q</span> Azul</div>
+          <div class="guide-item"><span class="key-cap key-w">W</span> Rojo</div>
+          <div class="guide-item"><span class="key-cap key-e">E</span> Verde</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Nivel Completado / Game Over -->
+    <div id="result-modal" class="overlay-screen hidden">
+      <div class="modal-card">
+        <div id="result-badge" class="menu-badge">NIVEL COMPLETADO</div>
+        <h2 id="result-title" class="modal-title">¡EXCELENTE TURNO!</h2>
+        <p id="result-desc" class="modal-desc"></p>
+
+        <div id="result-stars-row" class="big-stars-row"></div>
+        <div id="result-unlock-banner" class="unlock-banner"></div>
+
+        <div class="summary-strip">
+          <div class="summary-cell">
+            <span>Dinero</span>
+            <strong id="result-money">0 €</strong>
+          </div>
+          <div class="summary-cell">
+            <span>Paquetes</span>
+            <strong id="result-sorted">0</strong>
+          </div>
+          <div class="summary-cell">
+            <span>HighScore</span>
+            <strong id="result-highscore">0 €</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-result-primary" class="primary-btn">▶ SIGUIENTE</button>
+          <button id="btn-result-secondary" class="secondary-btn">🗺️ Mapa de Mundos</button>
+          <button id="btn-result-menu" class="secondary-btn">🏠 Menú Principal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Módulos del juego en orden de dependencias -->
+  <script src="src/config/LevelConfig.js"></script>
+  <script src="src/storage/StorageManager.js"></script>
+  <script src="src/audio/AudioManager.js"></script>
+  <script src="src/core/StateManager.js"></script>
+  <script src="src/scenes/FactoryGameplayScene.js"></script>
+  <script src="src/scenes/WorldMapScene.js"></script>
+  <script src="src/ui/UIManager.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
